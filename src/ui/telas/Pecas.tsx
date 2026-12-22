@@ -5,6 +5,7 @@ import { CartaoFio } from '../componentes/CartaoFio.tsx';
 import { compilarPeca, compilarTodas, gaugeDaPeca, reescalarPeca } from '../../core/livre.ts';
 import type { Fantasia, ModeloReceita, VistaPeca } from '../../core/modelo.ts';
 import { novoId, repositorio } from '../../storage/indexeddb.ts';
+import { Escolha } from '../componentes/Escolha.tsx';
 import { CampoNumero } from '../componentes/CampoNumero.tsx';
 import { MiniContorno } from '../componentes/Contorno.tsx';
 import { duplicarPeca, novaPeca, type ModeloPeca } from '../novoModelo.ts';
@@ -134,15 +135,28 @@ function useOriginal(m: ModeloReceita): ModeloReceita | undefined {
   return o;
 }
 
-function Fantasias({ modelo: m, atualizar }: { modelo: ModeloReceita; atualizar: Atualizar }) {
+export function Fantasias({ modelo: m, atualizar }: { modelo: ModeloReceita; atualizar: Atualizar }) {
   const lista = m.fantasias ?? [];
   const set = (id: string, p: Partial<Fantasia>) =>
     atualizar((x) => ({ ...x, fantasias: x.fantasias?.map((f) => (f.id === id ? { ...f, ...p } : f)) }));
-  const emUso = (id: string) => (m.pecas ?? []).some((p) => p.zonas.some((z) => z.ponto === id) || p.carreiras.some((g) => g.ponto === id));
+  const emUso = (id: string) => (m.pecas ?? []).some((p) => p.zonas.some((z) => z.ponto === id) || p.carreiras.some((g) => g.ponto === id))
+    || (m.padroes ?? []).some((pd) => pd.celulas.includes(id));
+  const novo = (tipo: 'ponto' | 'cor') => atualizar((x) => {
+    const n = (x.fantasias ?? []).length;
+    const k = (x.fantasias ?? []).filter((f) => (f.tipo ?? 'ponto') === tipo).length;
+    const letra = String.fromCharCode(65 + (k % 26));
+    const f: Fantasia = tipo === 'cor'
+      ? { id: novoId(), tipo, nome: `Cor ${letra}`, simbolo: String(k + 1).slice(0, 2), cor: CORES[n % CORES.length] }
+      : { id: novoId(), tipo, nome: `Fantasia ${letra}`, simbolo: ['X', 'O', '/', '\\', '*', '+'][k % 6], cor: CORES[n % CORES.length] };
+    return { ...x, fantasias: [...(x.fantasias ?? []), f] };
+  });
   return (
     <section className="cartao">
-      <h2>Pontos fantasia</h2>
-      <p className="descricao">Aparecem na grade como símbolo e cor. Selecione uma área da grade de uma peça para aplicar.</p>
+      <h2>Pontos fantasia e cores</h2>
+      <p className="descricao">
+        Dê o nome que quiser: um ponto diferente (ex.: trança, pipoca) ou uma cor de fio para fazer color pattern.
+        Aparecem na grade com símbolo e cor. Use numa área da grade de uma peça ou desenhe com eles na aba Padrões.
+      </p>
       <ul className="lista-fantasias">
         {lista.map((f) => (
           <li key={f.id} className="fantasia">
@@ -163,12 +177,17 @@ function Fantasias({ modelo: m, atualizar }: { modelo: ModeloReceita; atualizar:
                   onChange={(e) => set(f.id, { simbolo: e.target.value })} />
               </label>
             </div>
+            <Escolha rotulo="É" ocultarRotulo estilo="segmentado" valor={f.tipo ?? 'ponto'}
+              opcoes={[{ valor: 'ponto', texto: 'Um ponto diferente' }, { valor: 'cor', texto: 'Uma cor de fio' }]}
+              onChange={(tipo) => set(f.id, { tipo })} />
             <div className="grade-2">
-              <CampoNumero rotulo="Múltiplo (opcional)" unidade="pts" inteiro min={1} valor={f.multiploPontos}
-                onChange={(multiploPontos) => set(f.id, { multiploPontos })} dica="Avisa se a zona não fechar." />
+              {(f.tipo ?? 'ponto') === 'ponto' && (
+                <CampoNumero rotulo="Múltiplo (opcional)" unidade="pts" inteiro min={1} valor={f.multiploPontos}
+                  onChange={(multiploPontos) => set(f.id, { multiploPontos })} dica="Avisa se a zona não fechar." />
+              )}
               <label className="campo">
-                <span className="campo__rotulo">Como fazer</span>
-                <input type="text" value={f.legenda ?? ''} placeholder="Ex.: trança de 6 pts a cada 8 carr"
+                <span className="campo__rotulo">{f.tipo === 'cor' ? 'Qual fio' : 'Como fazer'}</span>
+                <input type="text" value={f.legenda ?? ''} placeholder={f.tipo === 'cor' ? 'Ex.: algodão rosa, lote 123' : 'Ex.: trança de 6 pts a cada 8 carr'}
                   onChange={(e) => set(f.id, { legenda: e.target.value || undefined })} />
               </label>
             </div>
@@ -177,6 +196,7 @@ function Fantasias({ modelo: m, atualizar }: { modelo: ModeloReceita; atualizar:
               atualizar((x) => ({
                 ...x,
                 fantasias: x.fantasias?.filter((y) => y.id !== f.id),
+                padroes: x.padroes?.map((pd) => ({ ...pd, celulas: pd.celulas.map((v) => (v === f.id ? '' : v)) })),
                 pecas: x.pecas?.map((p) => ({ ...p, zonas: p.zonas.filter((z) => z.ponto !== f.id),
                   carreiras: p.carreiras.map((g) => (g.ponto === f.id ? { ...g, ponto: x.tecnica === 'trico' ? 'meia' : 'pb' } : g)) })),
               }));
@@ -184,12 +204,10 @@ function Fantasias({ modelo: m, atualizar }: { modelo: ModeloReceita; atualizar:
           </li>
         ))}
       </ul>
-      <button type="button" className="botao" onClick={() => atualizar((x) => {
-        const n = (x.fantasias ?? []).length;
-        const letra = String.fromCharCode(65 + (n % 26));
-        const f: Fantasia = { id: novoId(), nome: `Fantasia ${letra}`, simbolo: ['X', 'O', '/', '\\', '*', '+'][n % 6], cor: CORES[n % CORES.length] };
-        return { ...x, fantasias: [...(x.fantasias ?? []), f] };
-      })}>+ Novo ponto fantasia</button>
+      <div className="linha-botoes">
+        <button type="button" className="botao" onClick={() => novo('ponto')}>+ Ponto fantasia</button>
+        <button type="button" className="botao" onClick={() => novo('cor')}>+ Cor</button>
+      </div>
     </section>
   );
 }

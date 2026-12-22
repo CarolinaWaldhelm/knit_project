@@ -44,6 +44,11 @@ derivadoDe: { modeloId, nome, em }                            ← adaptação
   Repetida, uma posição da segunda metade acompanha o fim da carreira (a penúltima continua
   penúltima). Peça em redondo = tubo: "Corpo" (frente e costas juntas) e o esquema mostra o tubo
   deitado, com a volta inteira anotada.
+- **Frente aberta** (`abertaNoMeio`): a peça é desenhada inteira e dividida na coluna do meio só na hora de
+  tricotar (instrução e progresso por metade). Montagem ímpar avisa e oferece ±1 ponto.
+- **Padrões** (`padroes[]`): motivos desenhados ponto a ponto com as cores/pontos fantasia (`Fantasia.tipo`), repetidos
+  numa área da peça (`ZonaPonto.padrao`: espaço entre repetições e alternado). A imagem de referência do editor fica só
+  na tela, nunca é salva.
 - **Progresso** ("estou na carreira 57") vai numa tabela à parte, `trico_progresso`, para não
   disputar com as edições do modelo.
 

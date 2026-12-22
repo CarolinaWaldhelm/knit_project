@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 
-export type Passo = 'setup' | 'molde' | 'resumo' | 'pecas' | 'esquema' | 'tricotar';
+export type Passo = 'setup' | 'molde' | 'resumo' | 'pecas' | 'padroes' | 'esquema' | 'tricotar';
 export type Rota = { tela: 'home' } | { tela: 'modelo'; id: string; passo: Passo; pecaId?: string };
 
-const PASSOS: Passo[] = ['setup', 'molde', 'resumo', 'pecas', 'esquema', 'tricotar'];
+const PASSOS: Passo[] = ['setup', 'molde', 'resumo', 'pecas', 'padroes', 'esquema', 'tricotar'];
 
 export function lerRota(hash = location.hash): Rota {
   const [, tela, id, passo, pecaId] = hash.replace(/^#/, '').split('/');

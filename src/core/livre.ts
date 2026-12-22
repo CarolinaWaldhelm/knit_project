@@ -11,7 +11,7 @@
  */
 import { calcularGauge, fmt, type Gauge } from './calculos.ts';
 import type {
-  Amostra, Aviso, BlocoPeca, Fantasia, Id, LadoForma, ModeloReceita, Peca, PontoLivre, Tecnica, ZonaPonto,
+  Amostra, Aviso, BlocoPeca, Fantasia, Id, LadoForma, ModeloReceita, Padrao, Peca, PontoLivre, Tecnica, ZonaPonto,
 } from './modelo.ts';
 
 // ---------------------------------------------------------------------------
@@ -122,6 +122,8 @@ export interface PecaCompilada {
   avisos: Aviso[];
   alturaCm: number;
   larguraMaxCm: number;
+  /** Padrões desenhados do modelo (para as áreas com padrão). */
+  padroes?: Padrao[];
 }
 
 function amostraDa(m: ModeloReceita, p: Peca): Amostra | undefined {
@@ -440,10 +442,100 @@ export function compilarPeca(m: ModeloReceita, p: Peca): PecaCompilada {
   const maxPts = Math.max(montagem, ...linhas.map((l) => l.depois));
   const c: PecaCompilada = {
     peca: p, gauge: g, montagem, esqMontagem, linhas, arremate: p.arrematar ? pts : 0, colunas, blocos: [], grupos: compilados, avisos,
-    alturaCm: g ? linhas.length / g.carrPorCm : 0, larguraMaxCm: g ? maxPts / g.ptsPorCm : 0,
+    alturaCm: g ? linhas.length / g.carrPorCm : 0, larguraMaxCm: g ? maxPts / g.ptsPorCm : 0, padroes: m.padroes,
   };
   avisosZonas(m, c);
+  if (p.abertaNoMeio && !p.emRedondo) avisosMetades(c);
   return c;
+}
+
+// ---------------------------------------------------------------------------
+// Frente aberta: a peça é desenhada inteira e tricotada em duas metades.
+// ---------------------------------------------------------------------------
+
+/** Coluna da grade onde a peça se divide (com montagem ímpar, a metade da esquerda leva 1 a mais). */
+export function colunaMeio(c: PecaCompilada): number {
+  return c.esqMontagem + Math.ceil(c.montagem / 2);
+}
+
+export type LadoMetade = 'esq' | 'dir';
+
+/** A parte de uma carreira que cai numa metade: colunas [de, ate) da grade e pontos antes/depois. */
+export function metadeDaLinha(c: PecaCompilada, l: LinhaCompilada, lado: LadoMetade): { de: number; ate: number; antes: number; depois: number } {
+  const C = colunaMeio(c);
+  const fim = l.esq + l.depois;
+  const de = lado === 'esq' ? l.esq : Math.max(C, l.esq);
+  const ate = lado === 'esq' ? Math.min(C, fim) : fim;
+  let dims = 0;
+  let aums = 0;
+  for (let col = de; col < ate; col++) {
+    const mk = l.marcas?.[col - l.esq];
+    if (mk === 'dim') dims++;
+    else if (mk === 'aum') aums++;
+  }
+  const depois = Math.max(0, ate - de);
+  return { de, ate, depois, antes: depois + dims - aums };
+}
+
+export function montagemDaMetade(c: PecaCompilada, lado: LadoMetade): number {
+  const esq = colunaMeio(c) - c.esqMontagem;
+  return lado === 'esq' ? esq : c.montagem - esq;
+}
+
+export const NOME_METADE: Record<LadoMetade, string> = { esq: 'metade esquerda do desenho', dir: 'metade direita do desenho' };
+
+function avisosMetades(c: PecaCompilada) {
+  const av = (nivel: Aviso['nivel'], codigo: string, mensagem: string) => c.avisos.push({ nivel, codigo, mensagem, secaoId: c.peca.id });
+  if (c.montagem % 2 === 1) {
+    av('atencao', 'meio_impar', `A montagem tem ${c.montagem} pts, um número ímpar: as metades ficam com ${Math.ceil(c.montagem / 2)} e ${Math.floor(c.montagem / 2)} pts. `
+      + `Para ficarem iguais, use ${c.montagem - 1} ou ${c.montagem + 1} pts.`);
+  }
+  const u = c.linhas[c.linhas.length - 1];
+  if (u) {
+    const e = metadeDaLinha(c, u, 'esq').depois;
+    const d = metadeDaLinha(c, u, 'dir').depois;
+    if (Math.abs(e - d) > (c.montagem % 2)) {
+      av('atencao', 'metades_diferentes', `No fim, as metades terminam com ${e} e ${d} pts: as diminuições ou aumentos não estão iguais dos dois lados.`);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Padrões desenhados (bolinhas, motivos de cor) repetidos numa área
+// ---------------------------------------------------------------------------
+
+/** Ponto do padrão na célula (col, carreira n) de uma área, ou undefined no fundo/espaço. */
+export function celulaPadrao(pd: Padrao, zp: NonNullable<ZonaPonto['padrao']>, a: { de: number; cde: number; cate: number }, n: number, col: number, direcao: Peca['direcao']): string | undefined {
+  if (pd.colunas < 1 || pd.linhas < 1) return undefined;
+  const px = pd.colunas + Math.max(0, zp.espacoPts);
+  const py = pd.linhas + Math.max(0, zp.espacoCarr);
+  // A linha de cima do desenho fica no alto da área, como a peça é vista vestida.
+  const yTopo = direcao === 'baixo_para_cima' ? a.cate - n : n - a.cde;
+  const faixa = Math.floor(yTopo / py);
+  const desloc = zp.alternar && faixa % 2 === 1 ? Math.floor(px / 2) : 0;
+  const x = (((col - a.de - desloc) % px) + px) % px;
+  const y = ((yTopo % py) + py) % py;
+  if (x >= pd.colunas || y >= pd.linhas) return undefined;
+  return pd.celulas[y * pd.colunas + x] || undefined;
+}
+
+/** Quantas repetições inteiras do padrão cabem numa área (aproximado, por faixa). */
+export function repeticoesNaArea(pd: Padrao, zp: NonNullable<ZonaPonto['padrao']>, largura: number, altura: number): number {
+  const px = pd.colunas + Math.max(0, zp.espacoPts);
+  const py = pd.linhas + Math.max(0, zp.espacoCarr);
+  const faixas = Math.floor((altura + Math.max(0, zp.espacoCarr)) / py);
+  let total = 0;
+  for (let f = 0; f < faixas; f++) {
+    const desloc = zp.alternar && f % 2 === 1 ? Math.floor(px / 2) : 0;
+    total += Math.max(0, Math.floor((largura - desloc + Math.max(0, zp.espacoPts)) / px));
+  }
+  return total;
+}
+
+/** Nome da área: o ponto, ou "padrão X". */
+export function nomeZona(m: ModeloReceita, z: ZonaPonto): string {
+  if (z.padrao) return `padrão ${m.padroes?.find((p) => p.id === z.padrao!.id)?.nome ?? '(apagado)'}`;
+  return nomeTextura(m, z.ponto);
 }
 
 /**
@@ -497,7 +589,13 @@ export function celula(c: PecaCompilada, l: LinhaCompilada, col: number): PontoL
   const zs = c.peca.zonas;
   for (let i = zs.length - 1; i >= 0; i--) {
     const z = zonaAtual(zs[i], c.colunas, c.linhas.length);
-    if (l.n >= z.cde && l.n <= z.cate && col >= z.de && col <= z.ate) return zs[i].ponto;
+    if (!(l.n >= z.cde && l.n <= z.cate && col >= z.de && col <= z.ate)) continue;
+    const zp = zs[i].padrao;
+    if (!zp) return zs[i].ponto;
+    // Área com padrão: onde o desenho está vazio aparece o que estiver por baixo.
+    const pd = c.padroes?.find((x) => x.id === zp.id);
+    const v = pd && celulaPadrao(pd, zp, z, l.n, col, c.peca.direcao);
+    if (v) return v;
   }
   const i = col - l.esq;
   switch (l.ponto) {
@@ -529,9 +627,11 @@ function avisosZonas(m: ModeloReceita, c: PecaCompilada) {
  * para a esquerda do desenho; avesso: da esquerda para a direita, com meia e
  * tricô trocados (o que é meia no direito se faz em tricô no avesso).
  */
-export function instrucaoCarreira(m: ModeloReceita, c: PecaCompilada, l: LinhaCompilada): string {
+export function instrucaoCarreira(m: ModeloReceita, c: PecaCompilada, l: LinhaCompilada, metade?: LadoMetade): string {
   const cols: number[] = [];
-  for (let col = l.esq; col < l.esq + l.depois; col++) cols.push(col);
+  const faixa = metade ? metadeDaLinha(c, l, metade) : { de: l.esq, ate: l.esq + l.depois, depois: l.depois };
+  for (let col = faixa.de; col < faixa.ate; col++) cols.push(col);
+  if (!cols.length) return 'Nenhum ponto nesta metade.';
   if (l.lado === 'direito') cols.reverse();
   const trocar = m.tecnica === 'trico' && l.lado === 'avesso';
   const partes: { p: PontoLivre; n: number }[] = [];
@@ -549,10 +649,10 @@ export function instrucaoCarreira(m: ModeloReceita, c: PecaCompilada, l: LinhaCo
     if (x.p === '__aum') return x.n === 1 ? 'aum' : `${x.n}x aum`;
     const i = infoPonto(m, x.p); return `${x.n} ${i.fantasia ? i.nome : i.abrev}`;
   };
-  const seq = partes.length === 1 ? `tudo em ${infoPonto(m, partes[0].p).nome.toLowerCase()}` : comRepeticoes(partes, nome);
+  const seq = partes.length === 1 ? `tudo em ${nomeTextura(m, partes[0].p)}` : comRepeticoes(partes, nome);
   // Diminuições/aumentos por posição já aparecem na sequência ("dim" = 2 juntos).
-  const ev = l.eventos.filter((e) => e.onde !== 'pontos').map((e) => textoEvento(e));
-  return `${seq}${ev.length ? `; ${ev.join('; ')}` : ''}. Termina com ${l.depois} pts.`;
+  const ev = metade ? [] : l.eventos.filter((e) => e.onde !== 'pontos').map((e) => textoEvento(e));
+  return `${seq}${ev.length ? `; ${ev.join('; ')}` : ''}. Termina com ${faixa.depois} pts.`;
 }
 
 /** "*2 m, 2 tr* 25x, 2 m": agrupa a sequência que se repete desde o início. */
@@ -667,6 +767,14 @@ export function textoPeca(m: ModeloReceita, c: PecaCompilada): string[] {
   itens.push({ n: 0, ordem: 0, t: m.tecnica === 'croche'
     ? `Carreira 0: correntinha de ${c.montagem} pts${cm(c.montagem)} (+ as correntinhas de subida do ponto).`
     : `Carreira 0: montar ${c.montagem} pts${cm(c.montagem)}.` });
+  const aberta = c.peca.abertaNoMeio && !c.peca.emRedondo;
+  if (aberta) {
+    const e = montagemDaMetade(c, 'esq');
+    const d = montagemDaMetade(c, 'dir');
+    itens.push({ n: 0, ordem: 0.5, t: `Frente aberta: tricote em duas metades separadas, cada uma com a sua montagem: ${e} pts${cm(e)} na metade esquerda do desenho `
+      + `e ${d} pts${cm(d)} na direita (a metade esquerda do desenho é a frente direita de quem veste). As duas seguem as carreiras abaixo; `
+      + `cada diminuição ou aumento fica na metade onde cai. Na aba Tricotar dá para acompanhar cada metade.` });
+  }
   for (const gc of c.grupos) {
     const gr = c.peca.carreiras.find((x) => x.id === gc.grupoId)!;
     const k = gc.ate - gc.de + 1;
@@ -684,11 +792,18 @@ export function textoPeca(m: ModeloReceita, c: PecaCompilada): string[] {
     const fim = gc.pontosFim !== gc.pontosInicio ? `; termina com ${gc.pontosFim} pts${cm(gc.pontosFim)}` : '';
     itens.push({ n: gc.de, ordem: 1, t: `${faixa}: ${nomeTextura(m, gr.ponto)}, ${gc.pontosInicio} pts${cm(gc.pontosInicio)}${muda ? `; ${muda}${cada}` : ''}${fim}.` });
   }
-  if (c.arremate) itens.push({ n: c.linhas.length + 0.5, ordem: 9, t: `Arrematar os ${c.arremate} pts.` });
+  const u = c.linhas[c.linhas.length - 1];
+  if (c.arremate && aberta && u) {
+    itens.push({ n: c.linhas.length + 0.5, ordem: 9, t: `Arrematar os ${metadeDaLinha(c, u, 'esq').depois} pts da metade esquerda e os ${metadeDaLinha(c, u, 'dir').depois} da direita.` });
+  } else if (c.arremate) itens.push({ n: c.linhas.length + 0.5, ordem: 9, t: `Arrematar os ${c.arremate} pts.` });
   for (const z of c.peca.zonas) {
     const a = zonaAtual(z, c.colunas, c.linhas.length);
     if (a.cde > c.linhas.length) continue;
-    itens.push({ n: a.cde, ordem: 2, t: `Carreiras ${a.cde}–${Math.min(a.cate, c.linhas.length)}: ${infoPonto(m, z.ponto).nome} nas colunas ${a.de + 1}–${a.ate + 1} da grade (contando da esquerda, pelo lado direito).` });
+    const pd = z.padrao && m.padroes?.find((x) => x.id === z.padrao!.id);
+    const comoPadrao = z.padrao && pd
+      ? `padrão ${pd.nome} (${pd.colunas} pts × ${pd.linhas} carr${z.padrao.espacoPts || z.padrao.espacoCarr ? `, ${z.padrao.espacoPts} pts e ${z.padrao.espacoCarr} carr de espaço` : ''}${z.padrao.alternar ? ', alternado' : ''}; siga a grade)`
+      : infoPonto(m, z.ponto).nome;
+    itens.push({ n: a.cde, ordem: 2, t: `Carreiras ${a.cde}–${Math.min(a.cate, c.linhas.length)}: ${comoPadrao} nas colunas ${a.de + 1}–${a.ate + 1} da grade (contando da esquerda, pelo lado direito).` });
   }
   itens.sort((x, y) => x.n - y.n || x.ordem - y.ordem);
   const medidas = g ? `: ${fmt(c.larguraMaxCm)} cm de largura máxima × ${fmt(c.alturaCm)} cm` : '';

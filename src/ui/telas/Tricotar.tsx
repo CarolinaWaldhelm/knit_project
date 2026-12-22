@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { compilarTodas, instrucaoCarreira, nomeTextura, textoEvento, zonaAtual, type PecaCompilada } from '../../core/livre.ts';
+import { compilarTodas, instrucaoCarreira, metadeDaLinha, montagemDaMetade, NOME_METADE, nomeTextura, nomeZona, textoEvento, zonaAtual, type LadoMetade, type PecaCompilada } from '../../core/livre.ts';
 import type { ModeloReceita } from '../../core/modelo.ts';
 import { lerProgresso, marcarProgresso, observarProgresso } from '../../storage/progresso.ts';
 import { useEstadoSync } from '../sessao.ts';
@@ -19,8 +19,8 @@ function proximasMudancas(m: ModeloReceita, c: PecaCompilada, desde: number, max
     const anterior = c.linhas[n - 2];
     if (anterior && l.ponto !== anterior.ponto) partes.push(`passa para ${nomeTextura(m, l.ponto)}`);
     for (const { z, a } of zonas) {
-      if (a.cde === n) partes.push(`começa a área de ${nomeTextura(m, z.ponto)}`);
-      if (a.cate + 1 === n) partes.push(`acaba a área de ${nomeTextura(m, z.ponto)} (volta ao ponto do trecho)`);
+      if (a.cde === n) partes.push(`começa a área de ${nomeZona(m, z)}`);
+      if (a.cate + 1 === n) partes.push(`acaba a área de ${nomeZona(m, z)} (volta ao ponto da carreira)`);
     }
     for (const e of l.eventos) partes.push(textoEvento(e) + (e.rep ? ` (${e.rep.i}ª de ${e.rep.total})` : ''));
     if (partes.length) r.push({ n, texto: partes.join('; ') });
@@ -32,6 +32,7 @@ export function Tricotar({ modelo: m }: { modelo: ModeloReceita }) {
   const comp = useMemo(() => compilarTodas(m).filter((c) => c.linhas.length), [m]);
   const [pecaId, setPecaId] = useState(comp[0]?.peca.id);
   const [progresso, setProgresso] = useState<Record<string, number>>({});
+  const [metade, setMetade] = useState<LadoMetade>('esq');
   const sync = useEstadoSync();
 
   useEffect(() => {
@@ -51,11 +52,15 @@ export function Tricotar({ modelo: m }: { modelo: ModeloReceita }) {
     );
   }
   const N = c.linhas.length;
-  const atual = Math.min(N + 1, Math.max(1, progresso[c.peca.id] ?? 1));
+  const aberta = !!c.peca.abertaNoMeio && !c.peca.emRedondo;
+  const lado = aberta ? metade : undefined;
+  // Frente aberta: cada metade tem o seu progresso.
+  const chave = lado ? `${c.peca.id}#${lado}` : c.peca.id;
+  const atual = Math.min(N + 1, Math.max(1, progresso[chave] ?? 1));
   const ir = (n: number) => {
     const v = Math.min(N + 1, Math.max(1, n));
-    setProgresso((p) => ({ ...p, [c.peca.id]: v }));
-    void marcarProgresso(m.id, c.peca.id, v);
+    setProgresso((p) => ({ ...p, [chave]: v }));
+    void marcarProgresso(m.id, chave, v);
   };
   const terminou = atual > N;
   const l = c.linhas[atual - 1];
@@ -67,16 +72,26 @@ export function Tricotar({ modelo: m }: { modelo: ModeloReceita }) {
       {comp.length > 1 && (
         <Escolha rotulo="Peça" valor={c.peca.id} opcoes={comp.map((x) => ({ valor: x.peca.id, texto: x.peca.nome }))} onChange={setPecaId} />
       )}
+      {aberta && (
+        <Escolha rotulo="Metade" estilo="segmentado" valor={metade}
+          opcoes={[
+            { valor: 'esq', texto: `Esquerda do desenho (${montagemDaMetade(c, 'esq')} pts)` },
+            { valor: 'dir', texto: `Direita do desenho (${montagemDaMetade(c, 'dir')} pts)` },
+          ]}
+          onChange={setMetade} />
+      )}
       <section className="cartao tricotar">
         <div className="tricotar__topo">
-          <h2>{c.peca.nome}</h2>
+          <h2>{c.peca.nome}{lado && ` · ${NOME_METADE[lado]}`}</h2>
           <span className="descricao">{Math.min(atual - 1, N)} de {N} carreiras feitas</span>
         </div>
         <progress className="tricotar__barra" max={N} value={Math.min(atual - 1, N)} aria-label="Progresso da peça" />
         {terminou ? (
           <div className="tricotar__carreira">
             <p className="tricotar__numero">Peça terminada</p>
-            <p className="tricotar__instrucao">{c.arremate ? `Arrematar os ${c.arremate} pts.` : 'Todas as carreiras foram feitas.'}</p>
+            <p className="tricotar__instrucao">{c.arremate
+              ? `Arrematar os ${lado ? metadeDaLinha(c, c.linhas[N - 1], lado).depois : c.arremate} pts.`
+              : 'Todas as carreiras foram feitas.'}</p>
           </div>
         ) : (
           <div className="tricotar__carreira" aria-live="polite">
@@ -84,7 +99,8 @@ export function Tricotar({ modelo: m }: { modelo: ModeloReceita }) {
               Carreira {atual} <span className={`selo selo--${l.lado}`}>{c.peca.emRedondo ? 'volta' : l.lado === 'direito' ? 'lado direito' : 'avesso'}</span>
               {rep && <span className="selo">{rep.i}ª de {rep.total}</span>}
             </p>
-            <p className="tricotar__instrucao">{instrucaoCarreira(m, c, l)}</p>
+            {lado && atual === 1 && <p className="descricao">Monte {montagemDaMetade(c, lado)} pts para esta metade.</p>}
+            <p className="tricotar__instrucao">{instrucaoCarreira(m, c, l, lado)}</p>
           </div>
         )}
         <div className="tricotar__botoes">

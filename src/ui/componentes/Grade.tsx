@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type PointerEvent } from 'react';
-import { celula, infoPonto, type LinhaCompilada, type PecaCompilada } from '../../core/livre.ts';
+import { celula, colunaMeio, infoPonto, type LinhaCompilada, type PecaCompilada } from '../../core/livre.ts';
 import type { ModeloReceita } from '../../core/modelo.ts';
 
 /** Seleção em coordenadas da grade: colunas 0.., carreiras 1.. */
@@ -118,6 +118,15 @@ export function Grade(props: {
         ctx.fillStyle = dim ? k.erro : k.info;
         ctx.fillText(dim ? '▼' : '▲', MARGEM_ESQ + c.colunas * T + MARGEM_DIR / 2, y + T / 2);
       }
+    }
+    // Frente aberta: onde a peça se divide em duas metades.
+    if (c.peca.abertaNoMeio && !c.peca.emRedondo) {
+      const xm = MARGEM_ESQ + colunaMeio(c) * T;
+      ctx.strokeStyle = k.primaria;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.moveTo(xm, 0); ctx.lineTo(xm, N * T); ctx.stroke();
+      ctx.setLineDash([]);
     }
     // Numeração das colunas embaixo.
     ctx.fillStyle = k.suave;

@@ -202,3 +202,51 @@ test('medidas do desenho: lateral reta + diminuição, altura total à parte', a
     { id: 'f', pontos: 100, ponto: 'meia', vezes: 1, diminuir: [2, 98] }, { id: 'g', pontos: 98, ponto: 'meia', vezes: 1 }] };
   assert.equal(medidasContorno(compilarPeca(m, q))!.trechosEsq.length, 2);
 });
+
+test('frente aberta: metades, montagem ímpar e instrução por metade', async () => {
+  const { metadeDaLinha, montagemDaMetade } = await import('../src/core/livre.ts');
+  const m = casaco();
+  const base = { ...m.pecas![0], zonas: [], abertaNoMeio: true, carreiras: [
+    { id: 'a', pontos: 21, ponto: 'meia', vezes: 4 },
+    { id: 'b', pontos: 21, ponto: 'meia', vezes: 1, diminuir: [2, 19] },
+  ] };
+  const c = compilarPeca(m, base);
+  assert.deepEqual([montagemDaMetade(c, 'esq'), montagemDaMetade(c, 'dir')], [11, 10]);
+  assert.ok(c.avisos.some((a) => a.codigo === 'meio_impar' && /20 ou 22/.test(a.mensagem)));
+  const par = compilarPeca(m, { ...base, carreiras: [{ ...base.carreiras[0], pontos: 20 }, { ...base.carreiras[1], pontos: 20, diminuir: [2, 18] }] });
+  assert.equal(par.avisos.filter((a) => a.codigo === 'meio_impar' || a.codigo === 'metades_diferentes').length, 0);
+  const u = par.linhas[4];
+  assert.deepEqual([metadeDaLinha(par, u, 'esq').depois, metadeDaLinha(par, u, 'dir').depois], [9, 9]);
+  assert.deepEqual([metadeDaLinha(par, u, 'esq').antes, metadeDaLinha(par, u, 'dir').antes], [10, 10]);
+  // carreira 5 é lado direito: cada metade começa pela direita
+  assert.equal(instrucaoCarreira(m, par, u, 'dir'), '1 m, dim, 7 m. Termina com 9 pts.');
+  assert.equal(instrucaoCarreira(m, par, u, 'esq'), '7 m, dim, 1 m. Termina com 9 pts.');
+  const r = gerarResumo({ ...m, pecas: [{ ...base, carreiras: par.peca.carreiras }] });
+  assert.match(r, /Frente aberta: tricote em duas metades separadas.*10 pts \(5 cm\) na metade esquerda.*e 10 pts \(5 cm\) na direita/);
+  assert.match(r, /Arrematar os 9 pts da metade esquerda e os 9 da direita\./);
+});
+
+test('padrão desenhado repetido na área, com espaço e alternado', async () => {
+  const { celulaPadrao, repeticoesNaArea } = await import('../src/core/livre.ts');
+  const pd = { id: 'p1', nome: 'Bolinha', colunas: 2, linhas: 2, celulas: ['f1', '', '', 'f1'] };
+  const zp = { id: 'p1', espacoPts: 2, espacoCarr: 1, alternar: true };
+  const a = { de: 10, cde: 1, cate: 9 };
+  // faixa 0 (carreiras 9 e 8, de cima): x 10 e 13
+  assert.equal(celulaPadrao(pd, zp, a, 9, 10, 'baixo_para_cima'), 'f1');
+  assert.equal(celulaPadrao(pd, zp, a, 9, 11, 'baixo_para_cima'), undefined);
+  assert.equal(celulaPadrao(pd, zp, a, 8, 11, 'baixo_para_cima'), 'f1');
+  assert.equal(celulaPadrao(pd, zp, a, 9, 14, 'baixo_para_cima'), 'f1'); // próxima repetição (período 4)
+  assert.equal(celulaPadrao(pd, zp, a, 7, 10, 'baixo_para_cima'), undefined); // espaço de 1 carr
+  // faixa 1 (carreira 6) deslocada meio período (2 pts)
+  assert.equal(celulaPadrao(pd, zp, a, 6, 12, 'baixo_para_cima'), 'f1');
+  assert.equal(celulaPadrao(pd, zp, a, 6, 10, 'baixo_para_cima'), undefined);
+  assert.equal(repeticoesNaArea(pd, { ...zp, alternar: false }, 10, 8), 3 * 3);
+  // na peça: a célula mostra o padrão e o fundo continua o ponto da carreira
+  const m = { ...casaco(), padroes: [pd] };
+  const p = { ...m.pecas![0], zonas: [{ id: 'z', ponto: '', padrao: zp, carreiras: { de: 1, ate: 9 }, colunas: { de: 10, ate: 19 }, ref: { colunas: 102, carreiras: 76 } }] };
+  const c = compilarPeca(m, p);
+  assert.equal(celula(c, c.linhas[8], 10), 'f1');
+  const semArea = compilarPeca(m, { ...p, zonas: [] });
+  assert.equal(celula(c, c.linhas[8], 11), celula(semArea, semArea.linhas[8], 11));
+  assert.match(gerarResumo({ ...m, pecas: [p] }), /padrão Bolinha \(2 pts × 2 carr, 2 pts e 1 carr de espaço, alternado; siga a grade\)/);
+});

@@ -32,14 +32,15 @@ export function Contorno({ modelo: m, c, escala, cotas = true, x = 0, y = 0 }: {
       <path d={d} className="contorno__peca" />
       <g clipPath={`url(#${idClip})`}>
         {c.peca.zonas.map((z) => {
-          const fz = m.fantasias?.find((q) => q.id === z.ponto);
+          const pd = z.padrao && m.padroes?.find((q) => q.id === z.padrao!.id);
+          const fz = m.fantasias?.find((q) => q.id === (pd ? pd.celulas.find(Boolean) : z.ponto));
           const a = zonaAtual(z, c.colunas, c.linhas.length);
           const y0 = (a.cde - 1) / g.carrPorCm;
           const y1 = Math.min(a.cate, c.linhas.length) / g.carrPorCm;
           const [b, t] = sobe ? [y0, y1] : [H - y1, H - y0];
           return (
             <rect key={z.id} x={sx((a.de / g.ptsPorCm) * f)} y={sy(t)} width={((a.ate - a.de + 1) / g.ptsPorCm) * f * escala} height={(t - b) * escala}
-              fill={fz?.cor ?? 'var(--fundo)'} opacity={fz ? 0.75 : 0.9} />
+              fill={fz?.cor ?? 'var(--fundo)'} opacity={pd ? 0.3 : fz ? 0.75 : 0.9} />
           );
         })}
       </g>

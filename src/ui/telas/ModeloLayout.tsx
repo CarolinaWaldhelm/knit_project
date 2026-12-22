@@ -11,6 +11,7 @@ import { Pecas } from './Pecas.tsx';
 import { PecaEditor } from './PecaEditor.tsx';
 import { Esquema } from './Esquema.tsx';
 import { Tricotar } from './Tricotar.tsx';
+import { Padroes } from './Padroes.tsx';
 
 const PASSOS_MOLDE: { id: Passo; texto: string }[] = [
   { id: 'setup', texto: 'Setup' },
@@ -20,6 +21,7 @@ const PASSOS_MOLDE: { id: Passo; texto: string }[] = [
 const PASSOS_LIVRE: { id: Passo; texto: string }[] = [
   { id: 'setup', texto: 'Setup' },
   { id: 'pecas', texto: 'Peças' },
+  { id: 'padroes', texto: 'Padrões' },
   { id: 'esquema', texto: 'Esquema' },
   { id: 'tricotar', texto: 'Tricotar' },
   { id: 'resumo', texto: 'Resumo' },
@@ -78,6 +80,7 @@ export function ModeloLayout({ id, passo, pecaId, avisar }: { id: string; passo:
         {atual === 'resumo' && <Resumo modelo={modelo} d={d} avisar={avisar} />}
         {atual === 'pecas' && !pecaId && <Pecas modelo={modelo} atualizar={atualizar} avisar={avisar} />}
         {editandoPeca && <PecaEditor modelo={modelo} pecaId={pecaId} ed={ed} avisar={avisar} />}
+        {atual === 'padroes' && <Padroes modelo={modelo} atualizar={atualizar} avisar={avisar} />}
         {atual === 'esquema' && <Esquema modelo={modelo} />}
         {atual === 'tricotar' && <Tricotar modelo={modelo} />}
         {!editandoPeca && <nav className="rodape-passos">

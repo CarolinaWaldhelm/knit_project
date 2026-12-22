@@ -378,7 +378,8 @@ const livre: GeradorMolde = {
       alvo: { larguraCm: c.larguraMaxCm, alturaCm: c.alturaCm }, pontos: c.montagem, carreiras: c.linhas.length,
     }));
     const instrucoes = pecas.flatMap((c) => textoPeca(m, c));
-    const fantasias = (m.fantasias ?? []).filter((f) => pecas.some((c) => c.peca.zonas.some((z) => z.ponto === f.id)
+    const usaPadrao = (z: { padrao?: { id: string } }, f: string) => !!z.padrao && !!m.padroes?.find((p) => p.id === z.padrao!.id)?.celulas.includes(f);
+    const fantasias = (m.fantasias ?? []).filter((f) => pecas.some((c) => c.peca.zonas.some((z) => (!z.padrao && z.ponto === f.id) || usaPadrao(z, f.id))
       || c.peca.carreiras.some((g) => g.ponto === f.id)));
     for (const f of fantasias) instrucoes.push(`Legenda: ${f.simbolo} = ${f.nome}${f.legenda ? `: ${f.legenda}` : ''}.`);
     return { secoes, regras: [], conversoes: {}, avisos: pecas.flatMap((c) => c.avisos.map((a) => ({ ...a, mensagem: `${c.peca.nome}: ${a.mensagem}` }))), instrucoes };

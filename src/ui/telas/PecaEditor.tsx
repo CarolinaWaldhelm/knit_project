@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fmt } from '../../core/calculos.ts';
 import {
-  compilarPeca, fatorDeitada, infoPonto, lerPosicoes, PONTOS_LIVRE, pontoBase, zonaAtual,
+  compilarPeca, fatorDeitada, infoPonto, lerPosicoes, montagemDaMetade, nomeZona, PONTOS_LIVRE, pontoBase, repeticoesNaArea, zonaAtual,
   type GrupoCompilado, type LinhaCompilada, type PecaCompilada,
 } from '../../core/livre.ts';
-import type { GrupoCarreiras, ModeloReceita, Peca, PontoLivre, VistaPeca } from '../../core/modelo.ts';
+import type { GrupoCarreiras, ModeloReceita, Peca, PontoLivre, VistaPeca, ZonaPonto } from '../../core/modelo.ts';
 import { novoId } from '../../storage/indexeddb.ts';
 import { Avisos } from '../componentes/Avisos.tsx';
 import { CampoNumero } from '../componentes/CampoNumero.tsx';
@@ -99,6 +99,48 @@ function GrupoEditor({ g, gc, fimAnterior, c, opcoes, ladoUnico, onChange, onMov
         </p>
       )}
     </li>
+  );
+}
+
+/** Repetir um padrão desenhado na área selecionada. */
+function AplicarPadrao({ modelo: m, sel, onAplicar }: { modelo: ModeloReceita; sel: Selecao; onAplicar: (p: NonNullable<ZonaPonto['padrao']>) => void }) {
+  const lista = m.padroes ?? [];
+  const [id, setId] = useState(lista[0]?.id ?? '');
+  const [espacoPts, setEspacoPts] = useState<number | undefined>(4);
+  const [espacoCarr, setEspacoCarr] = useState<number | undefined>(4);
+  const [alternar, setAlternar] = useState(true);
+  const pd = lista.find((x) => x.id === id) ?? lista[0];
+  if (!pd) {
+    return (
+      <p className="descricao">
+        Para repetir um desenho (bolinhas, motivos de cor) nesta área, crie um padrão na aba <a href={hrefRota({ tela: 'modelo', id: m.id, passo: 'padroes' })}>Padrões</a>.
+      </p>
+    );
+  }
+  const zp = { id: pd.id, espacoPts: espacoPts ?? 0, espacoCarr: espacoCarr ?? 0, alternar };
+  const reps = repeticoesNaArea(pd, zp, sel.c1 - sel.c0 + 1, sel.r1 - sel.r0 + 1);
+  return (
+    <fieldset className="ajuste">
+      <legend className="campo__rotulo">Aplicar padrão na área</legend>
+      <div className="selecao-campos">
+        <label className="campo">
+          <span className="campo__rotulo">Padrão</span>
+          <select className="campo__select" value={pd.id} onChange={(e) => setId(e.target.value)}>
+            {lista.map((x) => <option key={x.id} value={x.id}>{x.nome} ({x.colunas} × {x.linhas})</option>)}
+          </select>
+        </label>
+        <CampoNumero rotulo="Espaço entre (pts)" inteiro min={0} valor={espacoPts} onChange={setEspacoPts} />
+        <CampoNumero rotulo="Espaço entre (carr)" inteiro min={0} valor={espacoCarr} onChange={setEspacoCarr} />
+        <label className="checkbox">
+          <input type="checkbox" checked={alternar} onChange={(e) => setAlternar(e.target.checked)} />
+          <span>Alternado (desencontrado)</span>
+        </label>
+      </div>
+      <p className="campo__dica">
+        Cada repetição ocupa {pd.colunas} pts × {pd.linhas} carr. Cabem {reps} {reps === 1 ? 'repetição inteira' : 'repetições inteiras'} na área selecionada.
+      </p>
+      <button type="button" className="botao botao--primario" onClick={() => onAplicar(zp)}>Aplicar {pd.nome}</button>
+    </fieldset>
   );
 }
 
@@ -279,6 +321,25 @@ export function PecaEditor({ modelo: m, pecaId, ed, avisar }: { modelo: ModeloRe
           <Escolha rotulo="Direção" estilo="segmentado" valor={peca.direcao}
             opcoes={[{ valor: 'baixo_para_cima', texto: 'De baixo para cima' }, { valor: 'cima_para_baixo', texto: 'De cima para baixo' }]}
             onChange={(direcao) => setPeca((p) => ({ ...p, direcao }))} />
+          {!peca.emRedondo && (
+            <div className="peca-config__aberta">
+              <label className="checkbox">
+                <input type="checkbox" checked={!!peca.abertaNoMeio} onChange={(e) => setPeca((p) => ({ ...p, abertaNoMeio: e.target.checked || undefined }))} />
+                <span>Frente aberta: desenhar inteira e tricotar em duas metades</span>
+              </label>
+              {peca.abertaNoMeio && c.montagem > 0 && (
+                c.montagem % 2 === 1 ? (
+                  <p className="aviso aviso--atencao">
+                    {c.montagem} pts é ímpar: as metades ficariam com {montagemDaMetade(c, 'esq')} e {montagemDaMetade(c, 'dir')} pts.
+                    <button type="button" className="link" onClick={() => setCarreiras((xs) => xs.map((x, i) => (i === 0 ? { ...x, pontos: x.pontos - 1 } : x)))}>Usar {c.montagem - 1}</button>
+                    <button type="button" className="link" onClick={() => setCarreiras((xs) => xs.map((x, i) => (i === 0 ? { ...x, pontos: x.pontos + 1 } : x)))}>Usar {c.montagem + 1}</button>
+                  </p>
+                ) : (
+                  <p className="descricao">Duas metades de {c.montagem / 2} pts. A linha tracejada na grade mostra onde a peça se divide.</p>
+                )
+              )}
+            </div>
+          )}
           <p className="descricao peca-config__nota">
             {peca.emRedondo
               ? 'Em redondo a peça é um tubo: no corpo, frente e costas saem juntas, e os pontos são a volta inteira.'
@@ -381,6 +442,15 @@ export function PecaEditor({ modelo: m, pecaId, ed, avisar }: { modelo: ModeloRe
               </fieldset>
             )}
 
+            <AplicarPadrao modelo={m} sel={sel} onAplicar={(padrao) => {
+              setPeca((p) => ({
+                ...p,
+                zonas: [...p.zonas, { id: novoId(), ponto: '', padrao, carreiras: { de: sel.r0, ate: sel.r1 }, colunas: { de: sel.c0, ate: sel.c1 },
+                  ref: { colunas: c.colunas, carreiras: c.linhas.length } }],
+              }));
+              avisar('Padrão aplicado na área');
+            }} />
+
             <div>
               <p className="campo__rotulo">Aplicar ponto na área</p>
               <div className="linha-botoes">
@@ -400,11 +470,12 @@ export function PecaEditor({ modelo: m, pecaId, ed, avisar }: { modelo: ModeloRe
 
         {peca.zonas.length > 0 && (
           <section className="cartao">
-            <h2>Áreas de ponto</h2>
+            <h2>Áreas de ponto e padrões</h2>
             <ul className="marcacoes">
               {peca.zonas.map((z) => {
                 const a = zonaAtual(z, c.colunas, c.linhas.length);
-                const i = infoPonto(m, z.ponto);
+                const pd = z.padrao && m.padroes?.find((x) => x.id === z.padrao!.id);
+                const i = pd ? { ...infoPonto(m, pd.celulas.find(Boolean) ?? ''), simbolo: '▦', nome: nomeZona(m, z) } : infoPonto(m, z.ponto);
                 return (
                   <li key={z.id}>
                     <span>

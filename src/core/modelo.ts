@@ -194,6 +194,25 @@ export interface Fantasia {
   legenda?: string;
   /** Largura da repetição, em pontos (aviso quando a zona não fecha). */
   multiploPontos?: number;
+  /** É um ponto diferente ou só outra cor de fio (color pattern). */
+  tipo?: 'ponto' | 'cor';
+}
+
+/**
+ * Padrão desenhado ponto a ponto (ex.: uma bolinha de 5 × 5 cm), para repetir
+ * numa área da peça. As células guardam o id de um ponto fantasia/cor, ou ''
+ * para o fundo (o ponto da carreira aparece).
+ */
+export interface Padrao {
+  id: Id;
+  nome: string;
+  colunas: number;
+  linhas: number;
+  /** Linha a linha, de cima para baixo, da esquerda para a direita (lado direito). */
+  celulas: string[];
+  /** Tamanho pedido ao criar (cm); os pontos valem pela amostra daquele momento. */
+  larguraCm?: number;
+  alturaCm?: number;
 }
 
 export type DirecaoPeca = 'baixo_para_cima' | 'cima_para_baixo';
@@ -227,6 +246,8 @@ export interface ZonaPonto {
   carreiras: { de: number; ate: number };
   colunas: { de: number; ate: number };
   ref: { colunas: number; carreiras: number };
+  /** Em vez de um ponto só, repete um padrão desenhado dentro da área. */
+  padrao?: { id: Id; espacoPts: number; espacoCarr: number; alternar: boolean };
 }
 
 /**
@@ -259,6 +280,8 @@ export interface Peca {
   /** Terminar arrematando os pontos que sobrarem. */
   arrematar: boolean;
   zonas: ZonaPonto[];
+  /** Frente aberta: desenhada inteira, tricotada em duas metades (divididas na coluna do meio). */
+  abertaNoMeio?: boolean;
   /** Formato v2 (blocos em cm); convertido para `carreiras` ao abrir. */
   blocos?: BlocoPeca[];
   ajustes?: AjusteCarreira[];
@@ -409,6 +432,7 @@ export interface ModeloReceita {
   /** Construtor livre (molde.tipo === 'livre'). */
   pecas?: Peca[];
   fantasias?: Fantasia[];
+  padroes?: Padrao[];
   /** Adaptação: cópia independente com link para o modelo de origem. */
   derivadoDe?: { modeloId: Id; nome: string; em: ISODate };
 
