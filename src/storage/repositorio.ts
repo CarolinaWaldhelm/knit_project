@@ -3,7 +3,8 @@
  * IndexedDB (via `idb`/Dexie) e uma futura pode sincronizar com a nuvem sem
  * mudar as telas.
  */
-import { SCHEMA_VERSION, type Id, type ModeloReceita } from '../core/modelo.ts';
+import { blocosParaCarreiras } from '../core/livre.ts';
+import { SCHEMA_VERSION, type Id, type ModeloReceita, type Peca } from '../core/modelo.ts';
 
 export interface ResumoLista {
   id: Id;
@@ -35,6 +36,12 @@ export interface ArquivoBackup {
 export const MIGRACOES: Record<number, (doc: any) => any> = {
   // v2 só acrescenta campos opcionais (construtor livre: pecas, fantasias, derivadoDe).
   1: (doc) => ({ ...doc, schemaVersion: 2 }),
+  // v3: peças carreira a carreira (grupos de carreiras) no lugar dos blocos em cm.
+  2: (doc) => ({
+    ...doc,
+    schemaVersion: 3,
+    pecas: doc.pecas?.map((p: Peca) => (p.carreiras ? p : blocosParaCarreiras(doc, { ...p, carreiras: [], arrematar: false }))),
+  }),
 };
 
 export function migrar(doc: any): ModeloReceita {

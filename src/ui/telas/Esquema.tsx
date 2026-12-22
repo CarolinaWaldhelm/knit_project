@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { fmt } from '../../core/calculos.ts';
-import { compilarTodas, type PecaCompilada } from '../../core/livre.ts';
+import { compilarTodas, fatorDeitada, type PecaCompilada } from '../../core/livre.ts';
 import type { ModeloReceita, VistaPeca } from '../../core/modelo.ts';
 import { Contorno } from '../componentes/Contorno.tsx';
 import { hrefRota } from '../rotas.ts';
@@ -8,6 +8,7 @@ import { hrefRota } from '../rotas.ts';
 const GRUPOS: { vista: VistaPeca; titulo: string }[] = [
   { vista: 'frente', titulo: 'Frente' },
   { vista: 'costas', titulo: 'Costas' },
+  { vista: 'corpo', titulo: 'Corpo em redondo (frente e costas juntas)' },
   { vista: 'manga', titulo: 'Mangas' },
   { vista: 'outra', titulo: 'Outras peças' },
 ];
@@ -28,7 +29,8 @@ export function Esquema({ modelo: m }: { modelo: ModeloReceita }) {
       </section>
     );
   }
-  const largura = (cs: PecaCompilada[]) => cs.reduce((s, c) => s + c.colunas / c.gauge!.ptsPorCm, 0) + FOLGA_CM * Math.max(0, cs.length - 1);
+  const deitada = (c: PecaCompilada) => (c.colunas / c.gauge!.ptsPorCm) * fatorDeitada(c);
+  const largura = (cs: PecaCompilada[]) => cs.reduce((s, c) => s + deitada(c), 0) + FOLGA_CM * Math.max(0, cs.length - 1);
   const grupos = GRUPOS.map((g) => ({ ...g, pecas: comp.filter((c) => c.peca.vista === g.vista) })).filter((g) => g.pecas.length);
   const tela = Math.min(typeof window === 'undefined' ? 640 : window.innerWidth - 72, 1040);
   const maiorLargura = Math.max(...grupos.map((g) => largura(g.pecas)));
@@ -41,14 +43,14 @@ export function Esquema({ modelo: m }: { modelo: ModeloReceita }) {
       <section className="cartao">
         <h2>Esquema em escala</h2>
         <p className="descricao">
-          Medidas calculadas pela amostra. As áreas coloridas são os pontos fantasia. Escala: 10 cm = {fmt(10 * escala, 0)} px.
+          Medidas calculadas pela amostra. As áreas coloridas são os pontos fantasia. Peças em redondo aparecem deitadas (metade da volta). Escala: 10 cm = {fmt(10 * escala, 0)} px.
         </p>
       </section>
       {grupos.map((g) => {
         let x = 4;
         const posicoes = g.pecas.map((c) => {
           const px = x;
-          x += (c.colunas / c.gauge!.ptsPorCm) * escala + DIREITA + (FOLGA_CM * escala) / 2;
+          x += deitada(c) * escala + DIREITA * (fatorDeitada(c) < 1 ? 1.8 : 1) + (FOLGA_CM * escala) / 2;
           return px;
         });
         const h = Math.max(...g.pecas.map((c) => c.alturaCm)) * escala;

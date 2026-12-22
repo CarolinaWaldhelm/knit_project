@@ -4,7 +4,7 @@ const agora = '2026-12-18T00:00:00.000Z';
 
 export function cachecol(): ModeloReceita {
   return {
-    id: 'm1', schemaVersion: 2, nome: 'Cachecol canelado', criadoEm: agora, atualizadoEm: agora,
+    id: 'm1', schemaVersion: 3, nome: 'Cachecol canelado', criadoEm: agora, atualizadoEm: agora,
     tecnica: 'trico',
     fio: { categoria: 'medio', rotulo: { metros: 200, gramas: 100 } },
     ferramenta: { diametroMm: 5 },
@@ -45,7 +45,7 @@ export function raglan(): ModeloReceita {
   };
 }
 
-/** Casaco do MVP: barra 2x2, ponto meia, zona de fantasia e diminuições. */
+/** Casaco: barra 2x2, ponto meia, área de fantasia e diminuições por posição. */
 export function casaco(): ModeloReceita {
   const m = raglan();
   return {
@@ -55,16 +55,35 @@ export function casaco(): ModeloReceita {
     molde: { tipo: 'livre', versao: 1, params: {} },
     fantasias: [{ id: 'f1', nome: 'Trança', simbolo: 'X', cor: '#c77d8f', multiploPontos: 5 }],
     pecas: [{
+      id: 'costas', nome: 'Costas', vista: 'costas', direcao: 'baixo_para_cima', emRedondo: false, arrematar: true,
+      carreiras: [
+        { id: 'g1', pontos: 102, ponto: 'sanfona_2x2', vezes: 14 },
+        { id: 'g2', pontos: 102, ponto: 'meia', vezes: 56 },
+        { id: 'g3', pontos: 102, ponto: 'meia', vezes: 1, diminuir: [2, 100] }, // carreira 71
+        { id: 'g4', pontos: 100, ponto: 'meia', vezes: 3 },
+        { id: 'g5', pontos: 100, ponto: 'meia', vezes: 2, diminuir: [2, 98] },  // 75 e 76
+      ],
+      zonas: [{ id: 'z1', ponto: 'f1', carreiras: { de: 15, ate: 70 }, colunas: { de: 48, ate: 52 }, ref: { colunas: 102, carreiras: 76 } }],
+    }],
+  };
+}
+
+/** O mesmo tipo de peça no formato v2 (blocos em cm), para testar a conversão. */
+export function casacoV2(): any {
+  const m = casaco();
+  return {
+    ...m, schemaVersion: 2,
+    pecas: [{
       id: 'costas', nome: 'Costas', vista: 'costas', direcao: 'baixo_para_cima', emRedondo: false,
       blocos: [
-        { id: 'b1', tipo: 'montar', larguraCm: 50 },               // 100 pts
-        { id: 'b2', tipo: 'trecho', alturaCm: 5, ponto: 'sanfona_2x2' }, // 14 carr
-        { id: 'b3', tipo: 'trecho', alturaCm: 20, ponto: 'meia' },  // 56 carr
-        { id: 'b4', tipo: 'forma', alturaCm: 10, larguraFinalCm: 44, onde: 'bordas', ponto: 'meia' }, // 28 carr, 100→88
+        { id: 'b1', tipo: 'montar', larguraCm: 50 },
+        { id: 'b2', tipo: 'trecho', alturaCm: 5, ponto: 'sanfona_2x2' },
+        { id: 'b3', tipo: 'trecho', alturaCm: 20, ponto: 'meia' },
+        { id: 'b4', tipo: 'forma', alturaCm: 10, larguraFinalCm: 44, onde: 'bordas', ponto: 'meia' },
         { id: 'b5', tipo: 'arrematar' },
       ],
       ajustes: [{ id: 'aj1', carreira: 20, delta: -4, onde: 'distribuido' }],
-      zonas: [{ id: 'z1', ponto: 'f1', carreiras: { de: 15, ate: 70 }, colunas: { de: 45, ate: 49 }, ref: { colunas: 100, carreiras: 98 } }],
+      zonas: [],
     }],
   };
 }

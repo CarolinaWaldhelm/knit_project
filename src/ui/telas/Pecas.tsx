@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fmt } from '../../core/calculos.ts';
-import { compilarPeca, compilarTodas } from '../../core/livre.ts';
+import { compilarPeca, compilarTodas, gaugeDaPeca, reescalarPeca } from '../../core/livre.ts';
 import type { Fantasia, ModeloReceita, VistaPeca } from '../../core/modelo.ts';
 import { novoId, repositorio } from '../../storage/indexeddb.ts';
 import { CampoNumero } from '../componentes/CampoNumero.tsx';
@@ -10,7 +10,7 @@ import { hrefRota, irPara } from '../rotas.ts';
 
 type Atualizar = (f: (m: ModeloReceita) => ModeloReceita) => void;
 
-export const NOME_VISTA: Record<VistaPeca, string> = { frente: 'Frente', costas: 'Costas', manga: 'Manga', outra: 'Outra' };
+export const NOME_VISTA: Record<VistaPeca, string> = { frente: 'Frente', costas: 'Costas', corpo: 'Corpo (frente e costas juntas)', manga: 'Manga', outra: 'Outra' };
 const CORES = ['#c77d8f', '#5b8fb9', '#6aa36f', '#d49a3a', '#8e6bb8', '#4aa3a3'];
 
 export function Pecas({ modelo: m, atualizar, avisar }: { modelo: ModeloReceita; atualizar: Atualizar; avisar: (t: string) => void }) {
@@ -29,6 +29,7 @@ export function Pecas({ modelo: m, atualizar, avisar }: { modelo: ModeloReceita;
         <section className="cartao cartao--destaque">
           <h2>Adaptação de “{m.derivadoDe.nome}”</h2>
           <p className="descricao">Troque fio, agulha e amostra no Setup: as peças são recalculadas pelas medidas em cm. O original não muda.</p>
+          {original && <Reescalar modelo={m} original={original} atualizar={atualizar} avisar={avisar} />}
           {original && (
             <table className="tabela-comparacao">
               <thead><tr><th>Peça</th><th>Original</th><th>Agora</th></tr></thead>
@@ -52,7 +53,7 @@ export function Pecas({ modelo: m, atualizar, avisar }: { modelo: ModeloReceita;
 
       <section className="cartao">
         <h2>Peças</h2>
-        {!comp.length && <p className="descricao">Comece por uma peça. Ela já vem com blocos de exemplo (barra, corpo, cava) em cm, para você ajustar.</p>}
+        {!comp.length && <p className="descricao">Comece por uma peça. Ela já vem com uma barra e o corpo, calculados pela sua amostra; depois você monta carreira a carreira. Na agulha circular, frente e costas são uma peça só: use “Corpo em redondo”.</p>}
         <ul className="lista-pecas">
           {comp.map((c) => (
             <li key={c.peca.id} className="cartao-peca">
@@ -62,7 +63,7 @@ export function Pecas({ modelo: m, atualizar, avisar }: { modelo: ModeloReceita;
                   <strong>{c.peca.nome}</strong>
                   <span className="cartao-modelo__meta">
                     {NOME_VISTA[c.peca.vista]} · {c.linhas.length
-                      ? `${fmt(c.larguraMaxCm)} × ${fmt(c.alturaCm)} cm · ${c.montagem} pts · ${c.linhas.length} carr`
+                      ? `${c.peca.emRedondo ? 'em redondo, volta de ' : ''}${fmt(c.larguraMaxCm)} × ${fmt(c.alturaCm)} cm · ${c.montagem} pts · ${c.linhas.length} carr`
                       : 'sem carreiras ainda'}
                   </span>
                   {c.avisos.some((a) => a.nivel !== 'info') && <span className="cartao-peca__aviso">{c.avisos.filter((a) => a.nivel !== 'info').length} aviso(s)</span>}
@@ -86,6 +87,7 @@ export function Pecas({ modelo: m, atualizar, avisar }: { modelo: ModeloReceita;
           <div className="linha-botoes">
             <button type="button" className="botao" onClick={() => adicionar('costas')}>+ Costas</button>
             <button type="button" className="botao" onClick={() => adicionar('frente')}>+ Frente</button>
+            <button type="button" className="botao" onClick={() => adicionar('corpo')} title="Frente e costas juntas, em agulha circular">+ Corpo em redondo</button>
             <button type="button" className="botao" onClick={() => adicionar('manga')}>+ Manga</button>
             <button type="button" className="botao" onClick={() => adicionar('branco')}>+ Em branco</button>
           </div>
@@ -94,6 +96,26 @@ export function Pecas({ modelo: m, atualizar, avisar }: { modelo: ModeloReceita;
 
       <Fantasias modelo={m} atualizar={atualizar} />
     </div>
+  );
+}
+
+/** Refaz as peças da adaptação a partir do original, na proporção da amostra nova. */
+function Reescalar({ modelo: m, original, atualizar, avisar }: { modelo: ModeloReceita; original: ModeloReceita; atualizar: Atualizar; avisar: (t: string) => void }) {
+  const pares = (original.pecas ?? []).map((p0) => ({ p0, g0: gaugeDaPeca(original, p0), g1: gaugeDaPeca(m, m.pecas?.find((p) => p.id === p0.id) ?? p0) }));
+  const muda = pares.some(({ g0, g1 }) => g0 && g1 && (Math.abs(g0.ptsPorCm - g1.ptsPorCm) > 1e-9 || Math.abs(g0.carrPorCm - g1.carrPorCm) > 1e-9));
+  if (!muda) return <p className="descricao">A amostra ainda é a mesma do original.</p>;
+  return (
+    <button type="button" className="botao botao--primario" onClick={() => {
+      if (!confirm('Refazer as carreiras das peças a partir do original, na proporção da amostra nova? Mudanças feitas nas peças desta adaptação serão substituídas.')) return;
+      atualizar((x) => ({
+        ...x,
+        pecas: [
+          ...pares.map(({ p0, g0, g1 }) => (g0 && g1 ? reescalarPeca(p0, g0, g1) : p0)),
+          ...(x.pecas ?? []).filter((p) => !pares.some(({ p0 }) => p0.id === p.id)),
+        ],
+      }));
+      avisar('Peças recalculadas para a amostra nova');
+    }}>Recalcular as peças para a amostra nova</button>
   );
 }
 
@@ -112,7 +134,7 @@ function Fantasias({ modelo: m, atualizar }: { modelo: ModeloReceita; atualizar:
   const lista = m.fantasias ?? [];
   const set = (id: string, p: Partial<Fantasia>) =>
     atualizar((x) => ({ ...x, fantasias: x.fantasias?.map((f) => (f.id === id ? { ...f, ...p } : f)) }));
-  const emUso = (id: string) => (m.pecas ?? []).some((p) => p.zonas.some((z) => z.ponto === id) || p.blocos.some((b) => 'ponto' in b && b.ponto === id));
+  const emUso = (id: string) => (m.pecas ?? []).some((p) => p.zonas.some((z) => z.ponto === id) || p.carreiras.some((g) => g.ponto === id));
   return (
     <section className="cartao">
       <h2>Pontos fantasia</h2>
@@ -152,7 +174,7 @@ function Fantasias({ modelo: m, atualizar }: { modelo: ModeloReceita; atualizar:
                 ...x,
                 fantasias: x.fantasias?.filter((y) => y.id !== f.id),
                 pecas: x.pecas?.map((p) => ({ ...p, zonas: p.zonas.filter((z) => z.ponto !== f.id),
-                  blocos: p.blocos.map((b) => ('ponto' in b && b.ponto === f.id ? { ...b, ponto: x.tecnica === 'trico' ? 'meia' : 'pb' } : b)) })),
+                  carreiras: p.carreiras.map((g) => (g.ponto === f.id ? { ...g, ponto: x.tecnica === 'trico' ? 'meia' : 'pb' } : g)) })),
               }));
             }}>Excluir ponto</button>
           </li>

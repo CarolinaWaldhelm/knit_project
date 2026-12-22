@@ -11,8 +11,9 @@ amostra, simulador de caimento) · molde Retângulo/painel com conversão e arre
 resumo copiável.
 
 **v1.1 (construtor livre):** projeto com várias peças (costas, frentes, mangas), cada uma montada
-por blocos em cm (montagem, trechos retos, aumentar/diminuir até uma largura, arremate), de baixo
-para cima ou de cima para baixo, no plano ou em redondo, em tricô ou crochê · grade pelo lado
+carreira a carreira (quantos pontos, que ponto, quantas carreiras assim, diminuir/aumentar em
+pontos escolhidos, com a largura e a altura em cm a cada passo), de baixo
+para cima ou de cima para baixo, no plano ou em redondo (na agulha circular, frente e costas juntas viram uma peça "Corpo"), em tricô ou crochê · grade pelo lado
 direito com seleção de áreas (ponto meia, ponto tricô, pontos fantasia com símbolo e cor) e
 aumentos/diminuições marcados na carreira · esquema 2D em escala por vista · acompanhamento
 carreira a carreira, sincronizado entre aparelhos · adaptação (cópia com outro fio, agulha e

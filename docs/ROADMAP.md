@@ -26,9 +26,9 @@ A tabela `trico_modelos` não muda: o modelo continua inteiro em `documento`.
 - Um app desatualizado que encontra um documento mais novo **ignora aquele modelo e avisa**, em vez de travar a sincronização.
 
 ```
-pecas: [{ id, nome, papel, direcao: 'baixo_para_cima' | 'cima_para_baixo', emRedondo, amostraId,
-          blocos: [ montar | trecho | forma | arrematar ],   ← em ordem de execução, medidas em cm
-          ajustes: [{ carreira, delta, onde }],               ← aumentos/diminuições marcados na grade
+pecas: [{ id, nome, vista: frente | costas | corpo | manga | outra, direcao, emRedondo, amostraId,
+          carreiras: [{ pontos, ponto, vezes, diminuir?: [2, 9], aumentar?: [...] }],   ← v3
+          arrematar,
           zonas:   [{ ponto, carreiras: {de, ate}, colunas: {de, ate} }] }]   ← intervalos, não células
 fantasias: [{ id, nome, simbolo, cor, legenda, multiplo? }]
 derivadoDe: { modeloId, nome, em }                            ← adaptação
@@ -38,6 +38,12 @@ derivadoDe: { modeloId, nome, em }                            ← adaptação
   mesmo quando a peça estreita. Uma peça de 100 × 300 tem 30 mil células na tela e umas 10 zonas
   guardadas.
 - **A grade, a tabela carreira a carreira e o contorno 2D são calculados**, nunca guardados.
+- **v3 (carreira a carreira)** substituiu os blocos em cm da v2: cada grupo diz com quantos
+  pontos a carreira começa, o ponto, quantas carreiras iguais e as posições (contadas do começo da
+  carreira) onde diminuir ou aumentar. A migração 2 → 3 converte os blocos com o mesmo resultado.
+  Repetida, uma posição da segunda metade acompanha o fim da carreira (a penúltima continua
+  penúltima). Peça em redondo = tubo: "Corpo" (frente e costas juntas) e o esquema mostra o tubo
+  deitado, com a volta inteira anotada.
 - **Progresso** ("estou na carreira 57") vai numa tabela à parte, `trico_progresso`, para não
   disputar com as edições do modelo.
 

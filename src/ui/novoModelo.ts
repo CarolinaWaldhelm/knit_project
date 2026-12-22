@@ -1,5 +1,5 @@
 import { PONTOS_LIVRE, pontoBase } from '../core/livre.ts';
-import { SCHEMA_VERSION, type BlocoPeca, type ConfigPonto, type ModeloReceita, type Peca, type Tecnica } from '../core/modelo.ts';
+import { SCHEMA_VERSION, type ConfigPonto, type ModeloReceita, type Peca, type Tecnica } from '../core/modelo.ts';
 import { novoId } from '../storage/indexeddb.ts';
 
 export function novoModelo(tipo: 'retangulo' | 'livre' = 'retangulo'): ModeloReceita {
@@ -50,7 +50,7 @@ export function trocarTecnica(m: ModeloReceita, tecnica: Tecnica): ModeloReceita
   const valido = new Set([...PONTOS_LIVRE[tecnica].map((p) => p.id), ...(m.fantasias ?? []).map((f) => f.id)]);
   const pecas = m.pecas?.map((p) => ({
     ...p,
-    blocos: p.blocos.map((b) => ('ponto' in b && !valido.has(b.ponto) ? { ...b, ponto: pontoBase(tecnica) } : b)),
+    carreiras: p.carreiras.map((g) => (valido.has(g.ponto) ? g : { ...g, ponto: pontoBase(tecnica) })),
     zonas: p.zonas.filter((z) => valido.has(z.ponto)),
   }));
   const molde = m.molde.tipo === 'retangulo'
@@ -66,44 +66,49 @@ export function trocarTecnica(m: ModeloReceita, tecnica: Tecnica): ModeloReceita
   };
 }
 
-export type ModeloPeca = 'costas' | 'frente' | 'manga' | 'branco';
+export type ModeloPeca = 'costas' | 'frente' | 'corpo' | 'manga' | 'branco';
 
-/** Peça nova com blocos de partida (medidas em cm, a usuária ajusta). */
+/**
+ * Peça nova com carreiras de partida (barra + corpo), calculadas pela amostra
+ * para larguras e alturas típicas. A usuária ajusta carreira a carreira.
+ */
 export function novaPeca(m: ModeloReceita, tipo: ModeloPeca): Peca {
-  const id = () => novoId();
+  const a = m.amostras.find((x) => x.id === m.amostraPrincipalId);
+  const ppc = a && a.pontos > 0 && a.larguraCm > 0 ? a.pontos / a.larguraCm : 2;
+  const cpc = a && a.carreiras > 0 && a.alturaCm > 0 ? a.carreiras / a.alturaCm : 2.8;
+  const redondo = tipo === 'corpo';
   const base = pontoBase(m.tecnica);
   const barra = m.tecnica === 'trico' ? 'sanfona_2x2' : base;
-  const corpo: BlocoPeca[] = [
-    { id: id(), tipo: 'montar', larguraCm: 50 },
-    { id: id(), tipo: 'trecho', alturaCm: 5, ponto: barra },
-    { id: id(), tipo: 'trecho', alturaCm: 35, ponto: base },
-    { id: id(), tipo: 'forma', alturaCm: 10, larguraFinalCm: 44, onde: 'bordas', ponto: base },
-    { id: id(), tipo: 'arrematar' },
-  ];
-  const n = (m.pecas ?? []).filter((p) => p.vista === (tipo === 'branco' ? 'outra' : tipo)).length;
-  const sufixo = n ? ` ${n + 1}` : '';
-  const peca = (nome: string, vista: Peca['vista'], blocos: BlocoPeca[]): Peca => ({
-    id: id(), nome: nome + sufixo, vista, direcao: 'baixo_para_cima', emRedondo: false, blocos, ajustes: [], zonas: [],
-  });
-  switch (tipo) {
-    case 'costas': return peca('Costas', 'costas', corpo);
-    case 'frente': return peca('Frente', 'frente', corpo.map((b) => (b.tipo === 'montar' ? { ...b, larguraCm: 25 } : b.tipo === 'forma' ? { ...b, larguraFinalCm: 22 } : b)));
-    case 'manga': return peca('Manga', 'manga', [
-      { id: id(), tipo: 'montar', larguraCm: 22 },
-      { id: id(), tipo: 'trecho', alturaCm: 5, ponto: barra },
-      { id: id(), tipo: 'forma', alturaCm: 35, larguraFinalCm: 34, onde: 'bordas', ponto: base },
-      { id: id(), tipo: 'arrematar' },
-    ]);
-    default: return peca('Peça', 'outra', [{ id: id(), tipo: 'montar', larguraCm: 20 }, { id: id(), tipo: 'trecho', alturaCm: 10, ponto: base }]);
-  }
+  // Barra 2x2: no plano múltiplo de 4 + 2; em redondo, múltiplo de 4.
+  const pts = (cm: number) => {
+    const n = Math.max(4, Math.round(cm * ppc));
+    if (m.tecnica !== 'trico') return n;
+    return redondo ? Math.round(n / 4) * 4 : Math.round((n - 2) / 4) * 4 + 2;
+  };
+  const carr = (cm: number) => (redondo ? Math.max(1, Math.round(cm * cpc)) : Math.max(2, 2 * Math.round((cm * cpc) / 2)));
+  const largura = { costas: 50, frente: 25, corpo: 100, manga: 24, branco: 20 }[tipo];
+  const altura = { costas: 40, frente: 40, corpo: 40, manga: 40, branco: 10 }[tipo];
+  const n = pts(largura);
+  const carreiras: Peca['carreiras'] = tipo === 'branco'
+    ? [{ id: novoId(), pontos: n, ponto: base, vezes: carr(altura) }]
+    : [
+      { id: novoId(), pontos: n, ponto: barra, vezes: carr(5) },
+      { id: novoId(), pontos: n, ponto: base, vezes: carr(altura - 5) },
+    ];
+  const vista = tipo === 'branco' ? 'outra' : tipo;
+  const nomes = { costas: 'Costas', frente: 'Frente', corpo: 'Corpo', manga: 'Manga', branco: 'Peça' };
+  const k = (m.pecas ?? []).filter((p) => p.vista === vista).length;
+  return {
+    id: novoId(), nome: nomes[tipo] + (k ? ` ${k + 1}` : ''), vista, direcao: 'baixo_para_cima', emRedondo: redondo,
+    carreiras, arrematar: true, zonas: [],
+  };
 }
 
 /** Cópia de uma peça com ids novos (ex.: a outra manga). */
 export function duplicarPeca(p: Peca): Peca {
   return {
     ...p, id: novoId(), nome: `${p.nome} (cópia)`,
-    blocos: p.blocos.map((b) => ({ ...b, id: novoId() })),
-    ajustes: p.ajustes.map((a) => ({ ...a, id: novoId() })),
+    carreiras: p.carreiras.map((g) => ({ ...g, id: novoId() })),
     zonas: p.zonas.map((z) => ({ ...z, id: novoId() })),
   };
 }

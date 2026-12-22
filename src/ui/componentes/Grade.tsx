@@ -75,7 +75,13 @@ export function Grade(props: {
         const info = infoPonto(m, p);
         ctx.fillStyle = info.cor ?? (p === 'trico' ? k.fundo : k.cartao);
         ctx.fillRect(x, y, T, T);
-        if (T >= 6 && info.simbolo) {
+        const marca = l.marcas?.[col - l.esq];
+        if (marca) {
+          // Diminuição (2 juntos) ▼ e aumento ▲ no ponto onde acontecem.
+          ctx.fillStyle = marca === 'dim' ? k.erro : k.info;
+          ctx.font = `bold ${fonteCel}`;
+          ctx.fillText(marca === 'dim' ? '▼' : '▲', x + T / 2, y + T / 2 + 0.5);
+        } else if (T >= 6 && info.simbolo) {
           ctx.fillStyle = info.cor ? '#fff' : k.texto;
           ctx.font = fonteCel;
           ctx.fillText(info.simbolo, x + T / 2, y + T / 2 + 0.5);
@@ -213,7 +219,7 @@ export function LegendaGrade({ modelo: m, c }: { modelo: ModeloReceita; c: PecaC
           </li>
         );
       })}
-      {c.linhas.some((l) => l.eventos.some((e) => e.tipo === 'diminuicao')) && <li><span className="legenda__marca legenda__marca--dim">▼</span>diminuição</li>}
+      {c.linhas.some((l) => l.eventos.some((e) => e.tipo === 'diminuicao')) && <li><span className="legenda__marca legenda__marca--dim">▼</span>diminuição (2 juntos)</li>}
       {c.linhas.some((l) => l.eventos.some((e) => e.tipo === 'aumento')) && <li><span className="legenda__marca legenda__marca--aum">▲</span>aumento</li>}
     </ul>
   );

@@ -63,7 +63,9 @@ export interface EventoLinha {
   tipo: 'aumento' | 'diminuicao';
   /** Pontos ganhos/perdidos nesta carreira (sempre positivo). */
   pontos: number;
-  onde: LadoForma | 'distribuido';
+  onde: LadoForma | 'distribuido' | 'pontos';
+  /** Com onde = 'pontos': posições contadas do início da carreira. */
+  posicoes?: number[];
   origem: 'bloco' | 'ajuste';
   /** Repetição dentro do bloco de forma: "3 de 6". */
   rep?: { i: number; total: number };
@@ -77,8 +79,21 @@ export interface LinhaCompilada {
   /** Primeira coluna da grade ocupada depois desta carreira. */
   esq: number;
   ponto: PontoLivre;
+  /** Grupo de carreiras (ou bloco v2) de onde a carreira vem. */
   blocoId: Id;
   eventos: EventoLinha[];
+  /** Células com diminuição/aumento: deslocamento a partir de `esq` → tipo. */
+  marcas?: Record<number, 'dim' | 'aum'>;
+}
+
+export interface GrupoCompilado {
+  grupoId: Id;
+  de: number;
+  ate: number;
+  pontosInicio: number;
+  pontosFim: number;
+  /** Altura somada até o fim do grupo (cm), se houver amostra. */
+  alturaAcumCm?: number;
 }
 
 export interface BlocoCompilado {
@@ -103,6 +118,7 @@ export interface PecaCompilada {
   arremate: number;
   colunas: number;
   blocos: BlocoCompilado[];
+  grupos: GrupoCompilado[];
   avisos: Aviso[];
   alturaCm: number;
   larguraMaxCm: number;
@@ -152,9 +168,17 @@ const ONDE_TXT: Record<LadoForma | 'distribuido', string> = {
   bordas: 'em cada borda', esquerda: 'na borda esquerda', direita: 'na borda direita', distribuido: 'distribuídos na carreira',
 };
 
-/** "dim 1 pt em cada borda" */
-export function textoEvento(e: Pick<EventoLinha, 'tipo' | 'pontos' | 'onde'>): string {
+const lista = (ns: (number | string)[]) => (ns.length === 1 ? String(ns[0]) : `${ns.slice(0, -1).join(', ')} e ${ns[ns.length - 1]}`);
+
+/** "dim 1 pt em cada borda" / "dim nos pontos 2 e 9" */
+export function textoEvento(e: Pick<EventoLinha, 'tipo' | 'pontos' | 'onde' | 'posicoes'>): string {
   const v = e.tipo === 'aumento' ? 'aum' : 'dim';
+  if (e.onde === 'pontos') {
+    const ps = e.posicoes ?? [];
+    return e.tipo === 'aumento'
+      ? `aum 1 pt depois ${ps.length === 1 ? 'do ponto' : 'dos pontos'} ${lista(ps)}`
+      : `dim ${ps.length === 1 ? 'no ponto' : 'nos pontos'} ${lista(ps)} (2 juntos)`;
+  }
   const n = e.onde === 'bordas' ? e.pontos / 2 : e.pontos;
   return `${v} ${fmt(n, 1)} pt${n === 1 ? '' : 's'} ${ONDE_TXT[e.onde]}`;
 }
@@ -167,23 +191,26 @@ function textoRitmo(pos: number[]): string {
   return regular ? `a cada ${passo} carr, ${pos.length}x` : `${pos.length}x (carreiras ${pos.join(', ')})`;
 }
 
-export function compilarPeca(m: ModeloReceita, p: Peca): PecaCompilada {
+/** Formato v2 (blocos em cm): usado só para converter peças antigas. */
+export function compilarBlocos(m: ModeloReceita, p: Peca): PecaCompilada {
+  const blocosV2 = p.blocos ?? [];
+  const ajustesV2 = p.ajustes ?? [];
   const avisos: Aviso[] = [];
   const av = (nivel: Aviso['nivel'], codigo: string, mensagem: string) => avisos.push({ nivel, codigo, mensagem, secaoId: p.id });
   const vazio: PecaCompilada = {
-    peca: p, montagem: 0, esqMontagem: 0, linhas: [], arremate: 0, colunas: 0, blocos: [], avisos, alturaCm: 0, larguraMaxCm: 0,
+    peca: p, montagem: 0, esqMontagem: 0, linhas: [], arremate: 0, colunas: 0, blocos: [], grupos: [], avisos, alturaCm: 0, larguraMaxCm: 0,
   };
   const g = gaugeDaPeca(m, p);
   if (!g) { av('erro', 'amostra_incompleta', 'Preencha a amostra no Setup para calcular a peça.'); return { ...vazio }; }
-  const primeiro = p.blocos[0];
+  const primeiro = blocosV2[0];
   if (!primeiro || primeiro.tipo !== 'montar') {
     av('erro', 'sem_montagem', 'A peça começa com a montagem: adicione um bloco "Montar".');
     return { ...vazio, gauge: g };
   }
 
   const plano = !p.emRedondo;
-  const ajustes = new Map<number, typeof p.ajustes>();
-  for (const a of p.ajustes) ajustes.set(a.carreira, [...(ajustes.get(a.carreira) ?? []), a]);
+  const ajustes = new Map<number, NonNullable<Peca['ajustes']>>();
+  for (const a of ajustesV2) ajustes.set(a.carreira, [...(ajustes.get(a.carreira) ?? []), a]);
 
   const linhas: LinhaCompilada[] = [];
   const blocos: BlocoCompilado[] = [];
@@ -198,13 +225,13 @@ export function compilarPeca(m: ModeloReceita, p: Peca): PecaCompilada {
     const n = linhas.length + 1;
     const antes = pts;
     const eventos: EventoLinha[] = [];
-    const aplicar = (delta: number, onde: LadoForma | 'distribuido', ev: EventoLinha) => {
+    const aplicar = (delta: number, onde: LadoForma | 'distribuido' | 'pontos', ev: EventoLinha) => {
       if (pts + delta < 1) {
         av('erro', 'pontos_negativos', `Carreira ${n}: não há pontos suficientes para diminuir ${-delta}.`);
         return;
       }
       pts += delta;
-      esq += deslocamento(delta, onde);
+      esq += deslocamento(delta, onde as LadoForma | 'distribuido');
       eventos.push(ev);
     };
     if (evBloco) aplicar(evBloco.delta, evBloco.onde, { tipo: evBloco.tipo, pontos: evBloco.pontos, onde: evBloco.onde, origem: 'bloco', rep: evBloco.rep });
@@ -215,7 +242,7 @@ export function compilarPeca(m: ModeloReceita, p: Peca): PecaCompilada {
     linhas.push({ n, lado: plano && n % 2 === 0 ? 'avesso' : 'direito', antes, depois: pts, esq, ponto, blocoId, eventos });
   };
 
-  for (const b of p.blocos.slice(1)) {
+  for (const b of blocosV2.slice(1)) {
     if (arremate) { av('atencao', 'depois_arremate', 'Há blocos depois do arremate; eles foram ignorados.'); break; }
     const inicio = pts;
     const de = linhas.length + 1;
@@ -264,7 +291,7 @@ export function compilarPeca(m: ModeloReceita, p: Peca): PecaCompilada {
       texto: `${k} carr (${fmt(k / g.carrPorCm)} cm): ${evTxt}; termina com ${pts} pts (${fmt(pts / g.ptsPorCm)} cm)` });
   }
 
-  for (const a of p.ajustes) {
+  for (const a of ajustesV2) {
     if (a.carreira < 1 || a.carreira > linhas.length) {
       av('atencao', 'ajuste_fora', `O ${a.delta > 0 ? 'aumento' : 'diminuição'} marcado na carreira ${a.carreira} está fora da peça.`);
     }
@@ -278,12 +305,175 @@ export function compilarPeca(m: ModeloReceita, p: Peca): PecaCompilada {
   const maxPts = Math.max(montagem, ...linhas.map((l) => l.depois));
 
   const c: PecaCompilada = {
-    peca: p, gauge: g, montagem, esqMontagem, linhas, arremate, colunas, blocos, avisos,
+    peca: p, gauge: g, montagem, esqMontagem, linhas, arremate, colunas, blocos, grupos: [], avisos,
     alturaCm: linhas.length / g.carrPorCm, larguraMaxCm: maxPts / g.ptsPorCm,
   };
   avisosZonas(m, c);
   if (plano && linhas.length % 2 === 1 && arremate) av('info', 'carreiras_impar', 'A peça tem número ímpar de carreiras: o arremate cai no avesso.');
   return c;
+}
+
+
+// ---------------------------------------------------------------------------
+// Compilação carreira a carreira (v3)
+// ---------------------------------------------------------------------------
+
+/** "2, 9" → [2, 9] (inteiros positivos, sem repetição, em ordem). */
+export function lerPosicoes(texto: string): number[] {
+  const ns = texto.split(/[^0-9]+/).filter(Boolean).map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  return [...new Set(ns)].sort((a, b) => a - b);
+}
+
+function avisoSanfona(ponto: PontoLivre, pts: number, plano: boolean): string | undefined {
+  const mult = ponto === 'sanfona_1x1' ? { de: 2, mais: plano ? 1 : 0 } : ponto === 'sanfona_2x2' ? { de: 4, mais: plano ? 2 : 0 } : undefined;
+  if (!mult || (pts - mult.mais) % mult.de === 0) return undefined;
+  const ideal = pts - ((pts - mult.mais) % mult.de + mult.de) % mult.de;
+  return `A barra ${ponto === 'sanfona_1x1' ? '1x1' : '2x2'} fica simétrica com múltiplo de ${mult.de}${mult.mais ? ` + ${mult.mais}` : ''} pontos (ex.: ${ideal} ou ${ideal + mult.de}); agora são ${pts}.`;
+}
+
+/**
+ * Aplica as diminuições/aumentos de uma carreira. Posições contadas na ordem de
+ * trabalho (do início da carreira). Devolve o resultado na ordem da grade
+ * (esquerda → direita pelo lado direito) e quanto a borda esquerda se move.
+ */
+export function aplicarMudancas(antes: number, lado: 'direito' | 'avesso', diminuir: number[], aumentar: number[]):
+  { depois: number; marcas: Record<number, 'dim' | 'aum'>; deslocEsq: number; invalidas: number[] } {
+  const invalidas: number[] = [];
+  const ops: { p: number; t: 'dim' | 'aum' }[] = [];
+  const usados = new Set<number>();
+  for (const p of diminuir) {
+    if (p < 1 || p >= antes || usados.has(p) || usados.has(p + 1)) { invalidas.push(p); continue; }
+    usados.add(p); usados.add(p + 1); ops.push({ p, t: 'dim' });
+  }
+  for (const p of aumentar) {
+    if (p < 1 || p > antes) { invalidas.push(p); continue; }
+    ops.push({ p, t: 'aum' });
+  }
+  // Ordem de trabalho: '.' = ponto normal; aplica do fim para o começo para não mexer nos índices.
+  const fila: string[] = Array(antes).fill('.');
+  for (const o of [...ops].sort((a, b) => b.p - a.p || (a.t === 'aum' ? -1 : 1))) {
+    if (o.t === 'dim') fila.splice(o.p - 1, 2, 'D');
+    else fila.splice(o.p, 0, 'A');
+  }
+  // Lado direito começa pela direita da grade.
+  const grade = lado === 'direito' ? [...fila].reverse() : fila;
+  const marcas: Record<number, 'dim' | 'aum'> = {};
+  grade.forEach((t, i) => { if (t === 'D') marcas[i] = 'dim'; else if (t === 'A') marcas[i] = 'aum'; });
+  // A peça encolhe/cresce para o centro: o que acontece na metade esquerda move a borda esquerda.
+  let deslocEsq = 0;
+  for (const o of ops) {
+    const x = lado === 'direito' ? antes - o.p : o.p - 1;
+    if (x < antes / 2) deslocEsq += o.t === 'dim' ? 1 : -1;
+  }
+  return { depois: grade.length, marcas, deslocEsq, invalidas };
+}
+
+export function compilarPeca(m: ModeloReceita, p: Peca): PecaCompilada {
+  const avisos: Aviso[] = [];
+  const av = (nivel: Aviso['nivel'], codigo: string, mensagem: string) => avisos.push({ nivel, codigo, mensagem, secaoId: p.id });
+  const g = gaugeDaPeca(m, p);
+  const grupos = p.carreiras ?? [];
+  const vazio: PecaCompilada = {
+    peca: p, gauge: g, montagem: 0, esqMontagem: 0, linhas: [], arremate: 0, colunas: 0, blocos: [], grupos: [], avisos, alturaCm: 0, larguraMaxCm: 0,
+  };
+  if (!grupos.length) { av('info', 'sem_carreiras', 'Adicione a primeira carreira: quantos pontos ela tem e em que ponto.'); return vazio; }
+  if (!g) av('info', 'sem_amostra', 'Preencha a amostra no Setup para ver as medidas em cm.');
+
+  const plano = !p.emRedondo;
+  const linhas: LinhaCompilada[] = [];
+  const compilados: GrupoCompilado[] = [];
+  const montagem = Math.max(1, Math.round(grupos[0].pontos || 1));
+  let pts = montagem;
+  let esq = 0;
+
+  grupos.forEach((gr, gi) => {
+    const de = linhas.length + 1;
+    const vezes = Math.max(1, Math.round(gr.vezes || 1));
+    const alvo = Math.max(1, Math.round(gr.pontos || 1));
+    let ajuste: EventoLinha | undefined;
+    if (gi > 0 && alvo !== pts) {
+      const d = alvo - pts;
+      av('atencao', 'pontos_diferentes', `Carreira ${de}: a anterior termina com ${pts} pts e esta começa com ${alvo}. Contei ${Math.abs(d)} ${d > 0 ? 'aumento(s)' : 'diminuição(ões)'} distribuído(s) no começo dela; se não for isso, ajuste os pontos.`);
+      ajuste = { tipo: d > 0 ? 'aumento' : 'diminuicao', pontos: Math.abs(d), onde: 'distribuido', origem: 'ajuste' };
+      esq -= Math.trunc(d / 2);
+      pts = alvo;
+    }
+    const sanfona = avisoSanfona(gr.ponto, pts, plano);
+    if (sanfona) av('atencao', 'sanfona_multiplo', `Carreiras ${de}–${de + vezes - 1}: ${sanfona}`);
+    const dim = gr.diminuir ?? [];
+    const aum = gr.aumentar ?? [];
+    let avisouPos = false;
+    for (let i = 1; i <= vezes; i++) {
+      const n = linhas.length + 1;
+      const lado = plano && n % 2 === 0 ? 'avesso' as const : 'direito' as const;
+      const antes = pts;
+      // Nas repetições, posições da 2ª metade acompanham o fim da carreira (ex.: a penúltima continua penúltima).
+      const ancorar = (xs: number[]) => xs.map((x) => (x <= alvo / 2 ? x : antes - (alvo - x)));
+      const dimI = ancorar(dim);
+      const aumI = ancorar(aum);
+      const r = aplicarMudancas(antes, lado, dimI, aumI);
+      if (r.invalidas.length && !avisouPos) {
+        av('atencao', 'posicao_invalida', `Carreira ${n}: não dá para ${dim.length ? 'diminuir' : 'aumentar'} no(s) ponto(s) ${lista(r.invalidas)} de uma carreira de ${antes} pts.`);
+        avisouPos = true;
+      }
+      if (r.depois < 1) { av('erro', 'pontos_negativos', `Carreira ${n}: não sobram pontos.`); break; }
+      const eventos: EventoLinha[] = [];
+      if (ajuste && i === 1) eventos.push(ajuste);
+      const rep = vezes > 1 ? { i, total: vezes } : undefined;
+      const dOk = dimI.filter((x) => !r.invalidas.includes(x));
+      const aOk = aumI.filter((x) => !r.invalidas.includes(x));
+      if (dOk.length) eventos.push({ tipo: 'diminuicao', pontos: dOk.length, onde: 'pontos', posicoes: dOk, origem: 'bloco', rep });
+      if (aOk.length) eventos.push({ tipo: 'aumento', pontos: aOk.length, onde: 'pontos', posicoes: aOk, origem: 'bloco', rep });
+      esq += r.deslocEsq;
+      pts = r.depois;
+      linhas.push({ n, lado, antes, depois: pts, esq, ponto: gr.ponto, blocoId: gr.id, eventos,
+        marcas: Object.keys(r.marcas).length ? r.marcas : undefined });
+    }
+    compilados.push({ grupoId: gr.id, de, ate: linhas.length, pontosInicio: alvo, pontosFim: pts,
+      alturaAcumCm: g ? linhas.length / g.carrPorCm : undefined });
+  });
+
+  const minEsq = Math.min(0, ...linhas.map((l) => l.esq));
+  for (const l of linhas) l.esq -= minEsq;
+  const esqMontagem = 0 - minEsq + 0;
+  const colunas = Math.max(esqMontagem + montagem, ...linhas.map((l) => l.esq + l.depois));
+  const maxPts = Math.max(montagem, ...linhas.map((l) => l.depois));
+  const c: PecaCompilada = {
+    peca: p, gauge: g, montagem, esqMontagem, linhas, arremate: p.arrematar ? pts : 0, colunas, blocos: [], grupos: compilados, avisos,
+    alturaCm: g ? linhas.length / g.carrPorCm : 0, larguraMaxCm: g ? maxPts / g.ptsPorCm : 0,
+  };
+  avisosZonas(m, c);
+  return c;
+}
+
+/**
+ * Converte uma peça v2 (blocos em cm) em grupos de carreiras: compila os
+ * blocos e junta carreiras seguidas iguais.
+ */
+export function blocosParaCarreiras(m: ModeloReceita, p: Peca): Peca {
+  const c = compilarBlocos(m, p);
+  const grupos: Peca['carreiras'] = [];
+  for (const l of c.linhas) {
+    const dim: number[] = [];
+    const aum: number[] = [];
+    let extra = 0; // mudança distribuída: vira posições espalhadas
+    for (const e of l.eventos) {
+      const lista = e.tipo === 'diminuicao' ? dim : aum;
+      const ult = e.tipo === 'diminuicao' ? l.antes - 1 : l.antes;
+      if (e.onde === 'bordas') lista.push(1, ult);
+      else if (e.onde === 'esquerda') lista.push(l.lado === 'direito' ? ult : 1);
+      else if (e.onde === 'direita') lista.push(l.lado === 'direito' ? 1 : ult);
+      else { for (let j = 1; j <= e.pontos; j++) lista.push(Math.max(1, Math.round((j * l.antes) / (e.pontos + 1)) - (e.tipo === 'diminuicao' ? 1 : 0))); extra++; }
+    }
+    void extra;
+    const u = grupos[grupos.length - 1];
+    if (u && !dim.length && !aum.length && !u.diminuir && !u.aumentar && u.ponto === l.ponto && u.pontos === l.antes) { u.vezes++; continue; }
+    grupos.push({ id: `${l.blocoId}-${l.n}`, pontos: l.antes, ponto: l.ponto, vezes: 1,
+      diminuir: dim.length ? [...new Set(dim)].sort((a, b) => a - b) : undefined,
+      aumentar: aum.length ? [...new Set(aum)].sort((a, b) => a - b) : undefined });
+  }
+  // Grupos seguidos com a mesma diminuição/aumento também se juntam se a contagem bater.
+  return { ...p, carreiras: grupos, arrematar: (p.blocos ?? []).some((b) => b.tipo === 'arrematar'), blocos: undefined, ajustes: undefined };
 }
 
 // ---------------------------------------------------------------------------
@@ -346,16 +536,22 @@ export function instrucaoCarreira(m: ModeloReceita, c: PecaCompilada, l: LinhaCo
   const trocar = m.tecnica === 'trico' && l.lado === 'avesso';
   const partes: { p: PontoLivre; n: number }[] = [];
   for (const col of cols) {
-    let p = celula(c, l, col) ?? '';
+    const marca = l.marcas?.[col - l.esq];
+    let p = marca ? `__${marca}` : celula(c, l, col) ?? '';
     if (trocar && p === 'meia') p = 'trico';
     else if (trocar && p === 'trico') p = 'meia';
     const u = partes[partes.length - 1];
     if (u && u.p === p) u.n++;
     else partes.push({ p, n: 1 });
   }
-  const nome = (x: { p: PontoLivre; n: number }) => { const i = infoPonto(m, x.p); return `${x.n} ${i.fantasia ? i.nome : i.abrev}`; };
+  const nome = (x: { p: PontoLivre; n: number }) => {
+    if (x.p === '__dim') return x.n === 1 ? 'dim' : `${x.n}x dim`;
+    if (x.p === '__aum') return x.n === 1 ? 'aum' : `${x.n}x aum`;
+    const i = infoPonto(m, x.p); return `${x.n} ${i.fantasia ? i.nome : i.abrev}`;
+  };
   const seq = partes.length === 1 ? `tudo em ${infoPonto(m, partes[0].p).nome.toLowerCase()}` : comRepeticoes(partes, nome);
-  const ev = l.eventos.map((e) => textoEvento(e) + (e.rep ? ` (${e.rep.i}ª de ${e.rep.total})` : ''));
+  // Diminuições/aumentos por posição já aparecem na sequência ("dim" = 2 juntos).
+  const ev = l.eventos.filter((e) => e.onde !== 'pontos').map((e) => textoEvento(e));
   return `${seq}${ev.length ? `; ${ev.join('; ')}` : ''}. Termina com ${l.depois} pts.`;
 }
 
@@ -383,7 +579,8 @@ export function contorno(c: PecaCompilada): { x: number; y: number }[] {
   if (!g || !c.linhas.length) return [];
   const H = c.linhas.length / g.carrPorCm;
   const y = (n: number) => (c.peca.direcao === 'baixo_para_cima' ? n / g.carrPorCm : H - n / g.carrPorCm);
-  const x = (col: number) => col / g.ptsPorCm;
+  const f = fatorDeitada(c);
+  const x = (col: number) => (col / g.ptsPorCm) * f;
   const esqs = [{ n: 0, esq: c.esqMontagem, pts: c.montagem }, ...c.linhas.map((l) => ({ n: l.n, esq: l.esq, pts: l.depois }))];
   const esquerda = esqs.map((r) => ({ x: x(r.esq), y: y(r.n) }));
   const direita = esqs.map((r) => ({ x: x(r.esq + r.pts), y: y(r.n) })).reverse();
@@ -397,38 +594,72 @@ export function nomeTextura(m: ModeloReceita, p: PontoLivre): string {
 
 /** Passo a passo da peça, usado pelo resumo copiável (em ordem de carreira). */
 export function textoPeca(m: ModeloReceita, c: PecaCompilada): string[] {
+  if (!c.linhas.length) return [];
   const g = c.gauge;
-  if (!g || !c.linhas.length && !c.montagem) return [];
+  const cm = (pts: number) => (g ? ` (${fmt(pts / g.ptsPorCm)} cm)` : '');
   const dir = c.peca.direcao === 'baixo_para_cima' ? 'de baixo para cima' : 'de cima para baixo';
   const itens: { n: number; ordem: number; t: string }[] = [];
-  for (const b of c.blocos) {
-    const bloco = c.peca.blocos.find((x) => x.id === b.blocoId)!;
-    if (b.tipo === 'montar') {
-      itens.push({ n: 0, ordem: 0, t: m.tecnica === 'croche'
-        ? `Carreira 0: correntinha de ${b.pontosFim} pts (+ as correntinhas de subida do ponto) = ${fmt(b.pontosFim / g.ptsPorCm)} cm.`
-        : `Carreira 0: montar ${b.pontosFim} pts (${fmt(b.pontosFim / g.ptsPorCm)} cm).` });
-    } else if (b.tipo === 'arrematar') {
-      itens.push({ n: b.de + 0.5, ordem: 9, t: `Arrematar os ${b.pontosInicio} pts.` });
-    } else {
-      const ponto = 'ponto' in bloco ? nomeTextura(m, bloco.ponto) : '';
-      itens.push({ n: b.de, ordem: 1, t: `Carreiras ${b.de}–${b.ate}, ${ponto}: ${b.texto}.` });
-    }
+  itens.push({ n: 0, ordem: 0, t: m.tecnica === 'croche'
+    ? `Carreira 0: correntinha de ${c.montagem} pts${cm(c.montagem)} (+ as correntinhas de subida do ponto).`
+    : `Carreira 0: montar ${c.montagem} pts${cm(c.montagem)}.` });
+  for (const gc of c.grupos) {
+    const gr = c.peca.carreiras.find((x) => x.id === gc.grupoId)!;
+    const k = gc.ate - gc.de + 1;
+    const faixa = k === 1 ? `Carreira ${gc.de}` : `Carreiras ${gc.de}–${gc.ate} (${k} carr${g ? `, ${fmt(k / g.carrPorCm)} cm` : ''})`;
+    // Repetida, a posição da 2ª metade é contada do fim ("3º a partir do fim").
+    const pos = (xs: number[]) => {
+      if (k === 1) return lista(xs);
+      return lista(xs.map((x) => (x <= gc.pontosInicio / 2 ? String(x) : `${gc.pontosInicio - x + 1}º a partir do fim`)));
+    };
+    const muda = [
+      gr.diminuir?.length && `dim ${gr.diminuir.length === 1 ? 'no ponto' : 'nos pontos'} ${pos(gr.diminuir)} (2 juntos)`,
+      gr.aumentar?.length && `aum 1 pt depois ${gr.aumentar.length === 1 ? 'do ponto' : 'dos pontos'} ${pos(gr.aumentar)}`,
+    ].filter(Boolean).join('; ');
+    const cada = k > 1 && muda ? ' em cada carreira' : '';
+    const fim = gc.pontosFim !== gc.pontosInicio ? `; termina com ${gc.pontosFim} pts${cm(gc.pontosFim)}` : '';
+    itens.push({ n: gc.de, ordem: 1, t: `${faixa}: ${nomeTextura(m, gr.ponto)}, ${gc.pontosInicio} pts${cm(gc.pontosInicio)}${muda ? `; ${muda}${cada}` : ''}${fim}.` });
   }
-  for (const a of c.peca.ajustes) {
-    const l = c.linhas[a.carreira - 1];
-    if (!l || !a.delta) continue;
-    itens.push({ n: a.carreira, ordem: 3, t: `Carreira ${a.carreira}: ${textoEvento({ tipo: a.delta > 0 ? 'aumento' : 'diminuicao', pontos: Math.abs(a.delta), onde: a.onde })} (fica com ${l.depois} pts).` });
-  }
+  if (c.arremate) itens.push({ n: c.linhas.length + 0.5, ordem: 9, t: `Arrematar os ${c.arremate} pts.` });
   for (const z of c.peca.zonas) {
     const a = zonaAtual(z, c.colunas, c.linhas.length);
     if (a.cde > c.linhas.length) continue;
     itens.push({ n: a.cde, ordem: 2, t: `Carreiras ${a.cde}–${Math.min(a.cate, c.linhas.length)}: ${infoPonto(m, z.ponto).nome} nas colunas ${a.de + 1}–${a.ate + 1} da grade (contando da esquerda, pelo lado direito).` });
   }
   itens.sort((x, y) => x.n - y.n || x.ordem - y.ordem);
-  return [
-    `${c.peca.nome.toUpperCase()} (${dir}${c.peca.emRedondo ? ', em redondo' : ', no plano'}): ${fmt(c.larguraMaxCm)} cm de largura máxima × ${fmt(c.alturaCm)} cm.`,
-    ...itens.map((x) => x.t),
-  ];
+  const medidas = g ? `: ${fmt(c.larguraMaxCm)} cm de largura máxima × ${fmt(c.alturaCm)} cm` : '';
+  return [`${c.peca.nome.toUpperCase()} (${dir}${c.peca.emRedondo ? ', em redondo' : ', no plano'})${medidas}.`, ...itens.map((x) => x.t)];
+}
+
+/** Peça em redondo é um tubo: deitada, a largura é metade da volta. */
+export function fatorDeitada(c: Pick<PecaCompilada, 'peca'>): number {
+  return c.peca.emRedondo ? 0.5 : 1;
+}
+
+/**
+ * Adaptação: refaz as carreiras de uma peça para outra amostra, mantendo as
+ * medidas (pontos e carreiras na proporção). Onde o original continuava da
+ * carreira anterior, a cópia também continua.
+ */
+export function reescalarPeca(p: Peca, de: Gauge, para: Gauge): Peca {
+  const rp = para.ptsPorCm / de.ptsPorCm;
+  const rc = para.carrPorCm / de.carrPorCm;
+  const plano = !p.emRedondo;
+  const pos = (xs?: number[]) => (xs?.length ? [...new Set(xs.map((x) => Math.max(1, Math.round(x * rp))))].sort((a, b) => a - b) : undefined);
+  let fimOrig = 0;
+  let fimNovo = 0;
+  const carreiras = p.carreiras.map((g, i) => {
+    const continua = i > 0 && g.pontos === fimOrig;
+    const pontos = continua ? fimNovo : Math.max(1, Math.round(g.pontos * rp));
+    let vezes = Math.max(1, Math.round(g.vezes * rc));
+    if (plano && g.vezes % 2 === 0 && vezes % 2 === 1) vezes += 1; // mantém o lado em que termina
+    const diminuir = pos(g.diminuir);
+    const aumentar = pos(g.aumentar);
+    const saldo = (aumentar?.length ?? 0) - (diminuir?.length ?? 0);
+    fimOrig = g.pontos + ((g.aumentar?.length ?? 0) - (g.diminuir?.length ?? 0)) * g.vezes;
+    fimNovo = pontos + saldo * vezes;
+    return { ...g, pontos, vezes, diminuir, aumentar };
+  });
+  return { ...p, carreiras };
 }
 
 export function compilarTodas(m: ModeloReceita): PecaCompilada[] {

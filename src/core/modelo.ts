@@ -14,7 +14,7 @@
  *   a v1 grava valores padrão e não oferece UI para eles.
  */
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export type Id = string;
 export type ISODate = string;
@@ -192,7 +192,8 @@ export interface Fantasia {
 }
 
 export type DirecaoPeca = 'baixo_para_cima' | 'cima_para_baixo';
-export type VistaPeca = 'frente' | 'costas' | 'manga' | 'outra';
+/** 'corpo' = frente e costas juntas, feitas em redondo (agulha circular). */
+export type VistaPeca = 'frente' | 'costas' | 'corpo' | 'manga' | 'outra';
 /** Onde entram aumentos/diminuições, olhando o desenho pelo lado direito. */
 export type LadoForma = 'bordas' | 'esquerda' | 'direita';
 
@@ -223,6 +224,24 @@ export interface ZonaPonto {
   ref: { colunas: number; carreiras: number };
 }
 
+/**
+ * Grupo de carreiras iguais (v3): "N carreiras de P pontos em tal ponto", com
+ * diminuições/aumentos em posições contadas do início de cada carreira.
+ * A primeira carreira do primeiro grupo define a montagem.
+ */
+export interface GrupoCarreiras {
+  id: Id;
+  /** Pontos na agulha no começo de cada carreira do grupo (antes das diminuições/aumentos). */
+  pontos: number;
+  ponto: PontoLivre;
+  /** Quantas carreiras assim. */
+  vezes: number;
+  /** Diminuir juntando o ponto n com o seguinte, em cada carreira do grupo. */
+  diminuir?: number[];
+  /** Aumentar 1 ponto depois do ponto n, em cada carreira do grupo. */
+  aumentar?: number[];
+}
+
 export interface Peca {
   id: Id;
   nome: string;
@@ -231,9 +250,13 @@ export interface Peca {
   emRedondo: boolean;
   /** Padrão: a amostra principal. */
   amostraId?: Id;
-  blocos: BlocoPeca[];
-  ajustes: AjusteCarreira[];
+  carreiras: GrupoCarreiras[];
+  /** Terminar arrematando os pontos que sobrarem. */
+  arrematar: boolean;
   zonas: ZonaPonto[];
+  /** Formato v2 (blocos em cm); convertido para `carreiras` ao abrir. */
+  blocos?: BlocoPeca[];
+  ajustes?: AjusteCarreira[];
 }
 
 // ---------------------------------------------------------------------------

@@ -373,13 +373,13 @@ const livre: GeradorMolde = {
         avisos: [{ nivel: 'erro', codigo: 'sem_pecas', mensagem: 'Adicione uma peça na aba Peças.' }] };
     }
     const secoes: Secao[] = pecas.map((c, i) => ({
-      id: c.peca.id, nome: c.peca.nome, papel: c.peca.vista === 'outra' ? 'outra' : c.peca.vista, ordem: i, origem: 'usuario',
+      id: c.peca.id, nome: c.peca.nome, papel: c.peca.vista, ordem: i, origem: 'usuario',
       amostraId: c.peca.amostraId ?? m.amostraPrincipalId, direcao: c.peca.direcao, emRedondo: c.peca.emRedondo,
       alvo: { larguraCm: c.larguraMaxCm, alturaCm: c.alturaCm }, pontos: c.montagem, carreiras: c.linhas.length,
     }));
     const instrucoes = pecas.flatMap((c) => textoPeca(m, c));
     const fantasias = (m.fantasias ?? []).filter((f) => pecas.some((c) => c.peca.zonas.some((z) => z.ponto === f.id)
-      || c.peca.blocos.some((b) => 'ponto' in b && b.ponto === f.id)));
+      || c.peca.carreiras.some((g) => g.ponto === f.id)));
     for (const f of fantasias) instrucoes.push(`Legenda: ${f.simbolo} = ${f.nome}${f.legenda ? `: ${f.legenda}` : ''}.`);
     return { secoes, regras: [], conversoes: {}, avisos: pecas.flatMap((c) => c.avisos.map((a) => ({ ...a, mensagem: `${c.peca.nome}: ${a.mensagem}` }))), instrucoes };
   },
