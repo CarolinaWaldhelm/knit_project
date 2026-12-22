@@ -587,6 +587,71 @@ export function contorno(c: PecaCompilada): { x: number; y: number }[] {
   return [...esquerda, ...direita];
 }
 
+export interface Pt { x: number; y: number }
+
+/** Simplifica uma linha (Douglas-Peucker): tira os degraus de carreira a carreira. */
+function simplificar(pts: Pt[], tol: number): Pt[] {
+  if (pts.length <= 2) return pts;
+  const [a, b] = [pts[0], pts[pts.length - 1]];
+  let iMax = 0;
+  let dMax = 0;
+  const L = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const d = Math.abs((b.y - a.y) * pts[i].x - (b.x - a.x) * pts[i].y + b.x * a.y - b.y * a.x) / L;
+    if (d > dMax) { dMax = d; iMax = i; }
+  }
+  if (dMax <= tol) return [a, b];
+  return [...simplificar(pts.slice(0, iMax + 1), tol).slice(0, -1), ...simplificar(pts.slice(iMax), tol)];
+}
+
+export interface TrechoLateral { de: number; ate: number; altura: number; dx: number }
+export interface MedidasContorno {
+  altura: number;
+  /** Lados simplificados, de baixo (y = 0) para cima. */
+  esquerda: Pt[];
+  direita: Pt[];
+  /** Trechos de cada lateral: altura e quanto a borda entra (dx > 0, diminuindo) ou sai (dx < 0). */
+  trechosEsq: TrechoLateral[];
+  trechosDir: TrechoLateral[];
+  /** Larguras nas alturas onde a forma muda (inclui a base e o topo). */
+  niveis: { y: number; largura: number; xe: number; xd: number }[];
+  /** As duas laterais mudam nas mesmas alturas. */
+  simetrica: boolean;
+}
+
+/** Medidas do desenho: alturas de cada trecho da lateral, larguras em cada mudança. */
+export function medidasContorno(c: PecaCompilada): MedidasContorno | undefined {
+  const pts = contorno(c);
+  if (!pts.length || !c.gauge) return undefined;
+  const k = pts.length / 2;
+  const porY = (xs: Pt[]) => [...xs].sort((p, q) => p.y - q.y);
+  // Tolerância: meio ponto ou 4 mm, o que for maior; some com os degraus de diminuir em carreiras alternadas.
+  const tol = Math.max(0.4, 0.75 / c.gauge.ptsPorCm, 1.1 / c.gauge.carrPorCm);
+  const esquerda = simplificar(porY(pts.slice(0, k)), tol);
+  const direita = simplificar(porY(pts.slice(k)), tol);
+  const trechos = (lado: Pt[], sinal: number) => lado.slice(1).map((p, i) => ({
+    de: lado[i].y, ate: p.y, altura: p.y - lado[i].y, dx: sinal * (p.x - lado[i].x),
+  })).filter((t) => t.altura > 0.05);
+  const em = (lado: Pt[], y: number) => {
+    for (let i = 1; i < lado.length; i++) {
+      const [a, b] = [lado[i - 1], lado[i]];
+      if (y <= b.y + 1e-9) return b.y === a.y ? b.x : a.x + ((y - a.y) / (b.y - a.y)) * (b.x - a.x);
+    }
+    return lado[lado.length - 1].x;
+  };
+  const porChave = new Map<number, number>();
+  for (const p of [...esquerda, ...direita]) if (!porChave.has(Math.round(p.y * 10))) porChave.set(Math.round(p.y * 10), p.y);
+  const ys = [...porChave.values()].sort((a, b) => a - b);
+  const niveis = ys.map((y) => { const xe = em(esquerda, y); const xd = em(direita, y); return { y, xe, xd, largura: xd - xe }; });
+  const chave = (l: Pt[]) => l.map((p) => Math.round(p.y * 10)).join(',');
+  const altura = Math.max(...pts.map((p) => p.y));
+  return {
+    altura, esquerda, direita, niveis,
+    trechosEsq: trechos(esquerda, 1), trechosDir: trechos(direita, -1),
+    simetrica: chave(esquerda) === chave(direita),
+  };
+}
+
 export function nomeTextura(m: ModeloReceita, p: PontoLivre): string {
   const i = infoPonto(m, p);
   return i.fantasia ? i.nome : i.nome.toLowerCase();

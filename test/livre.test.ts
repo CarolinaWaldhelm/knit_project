@@ -179,3 +179,26 @@ test('fio: molde retângulo conta pontos × carreiras', async () => {
   assert.equal(e.pontos, esperado);
   assert.ok(e.gramas! > 0);
 });
+
+test('medidas do desenho: lateral reta + diminuição, altura total à parte', async () => {
+  const { medidasContorno } = await import('../src/core/livre.ts');
+  const m = casaco();
+  const p = { ...m.pecas![0], zonas: [], carreiras: [
+    { id: 'a', pontos: 104, ponto: 'meia', vezes: 94 },                     // 33,6 cm reto
+    { id: 'b', pontos: 104, ponto: 'meia', vezes: 28, diminuir: [2, 102] }, // 10 cm diminuindo 1 pt de cada lado por carreira
+  ] };
+  const c = compilarPeca(m, p);
+  const md = medidasContorno(c)!;
+  assert.ok(md.simetrica);
+  assert.equal(md.trechosEsq.length, 2);
+  assert.ok(Math.abs(md.trechosEsq[0].altura - 94 / 2.8) < 0.05);
+  assert.ok(Math.abs(md.trechosEsq[1].altura - 28 / 2.8) < 0.05);
+  assert.ok(Math.abs(md.trechosEsq[1].dx - 14) < 0.05); // 28 pts a menos de cada lado = 14 cm
+  assert.ok(Math.abs(md.altura - 122 / 2.8) < 1e-9);
+  assert.deepEqual(md.niveis.map((n) => Math.round(n.largura * 10) / 10), [52, 52, 24]);
+  // diminuindo em carreiras alternadas os degraus não viram trechos
+  const q = { ...p, carreiras: [p.carreiras[0], { id: 'b', pontos: 104, ponto: 'meia', vezes: 1, diminuir: [2, 102] }, { id: 'c', pontos: 102, ponto: 'meia', vezes: 1 },
+    { id: 'd', pontos: 102, ponto: 'meia', vezes: 1, diminuir: [2, 100] }, { id: 'e', pontos: 100, ponto: 'meia', vezes: 1 },
+    { id: 'f', pontos: 100, ponto: 'meia', vezes: 1, diminuir: [2, 98] }, { id: 'g', pontos: 98, ponto: 'meia', vezes: 1 }] };
+  assert.equal(medidasContorno(compilarPeca(m, q))!.trechosEsq.length, 2);
+});

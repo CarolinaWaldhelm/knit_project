@@ -322,6 +322,13 @@ button, input, textarea { font: inherit; color: inherit; }
 .contorno__peca { fill: var(--cartao); }
 .contorno__borda { fill: none; stroke: var(--primaria); stroke-width: 1.5; stroke-linejoin: round; }
 .contorno__cotas text { font-size: 11px; fill: var(--suave); }
+.contorno__cadeia line { stroke: var(--suave); stroke-width: 1; }
+.contorno__total line { stroke: var(--primaria); }
+.contorno__total text, .contorno__forte { fill: var(--texto); }
+.contorno__forte { font-weight: 700; }
+.contorno__nivel line { stroke: var(--suave); stroke-width: 1; stroke-dasharray: 3 3; }
+.contorno__diag { fill: var(--info); }
+.medidas-peca { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 2px; font-size: .9rem; }
 .vista-esquema__nome { font-size: 12px; font-weight: 650; fill: var(--texto); }
 
 /* Tricotar */
