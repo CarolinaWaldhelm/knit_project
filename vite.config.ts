@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
-// base relativa: o app funciona em qualquer subpasta (ex.: GitHub Pages /<repo>/trico-croche/).
+// base relativa: o app funciona em qualquer subpasta (ex.: GitHub Pages /knit_project/).
 export default defineConfig({
   base: './',
   plugins: [

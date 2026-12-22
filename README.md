@@ -1,5 +1,7 @@
 # Tricô & Crochê: receitas a partir da amostra
 
+Endereço: **https://carolinawaldhelm.github.io/knit_project/**
+
 PWA para montar receitas de tricô e crochê a partir da amostra. Os modelos ficam no **Supabase**
 (projeto `fwbzoqesfpdqihfhhhhn`), com login por e-mail e senha, e numa cópia no aparelho para
 funcionar sem internet. A chave pública já está em `src/config.ts` (sem ela, o app funciona só no navegador).
@@ -53,3 +55,9 @@ Como sincroniza:
 - Excluir marca o modelo como excluído no banco (`excluido_em`), para sumir dos outros aparelhos.
 - No primeiro login, modelos que já estavam só no navegador sobem para a conta.
 - Sair da conta apaga a cópia do aparelho; se houver algo ainda não enviado, o app avisa antes.
+
+## Colocar no ar (GitHub Pages)
+
+Uma vez, quem administra o repositório: **Settings** → **Pages** → em **Source**, escolha
+**GitHub Actions**. Depois disso, cada push no `main` roda os testes e publica o site
+(workflow em `.github/workflows/pages.yml`).

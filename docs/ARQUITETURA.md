@@ -22,7 +22,7 @@ O núcleo de cálculo está em TypeScript puro e testado (`npm test`, 15 testes;
 |---|---|
 | Nomenclatura | **Ponto meia = jersey** (meia e tricô alternados) e **ponto tricô = liga** (todas as carreiras iguais). Cada ponto mostra uma descrição curta na tela |
 | Molde da v1.0 | **Retângulo/Painel**. Raglan top-down simples na **v1.1** |
-| Onde mora | **PWA separado** em `trico-croche/` (Vite + React + TS), com URL própria. Não entra na troca de apps pelo logo do site atual |
+| Onde mora | **Repositório próprio** (`CarolinaWaldhelm/knit_project`), PWA em Vite + React + TS, publicado no GitHub Pages |
 | Carreiras no plano | **Par por padrão** em cada parte (barra, corpo), mostrando a outra opção; a usuária pode desligar (`carreirasPares: false`) |
 | Fator do ponto fantasia | **Neutro (1,0)** por padrão; a usuária indica se é rendado (> 1) ou fechado (< 1) |
 | Onde ficam os dados | **Supabase**, projeto `fwbzoqesfpdqihfhhhhn` (separado do consultório e dos apps de estudo), com login por **e-mail e senha** e cadastro fechado, como no consultório. Cópia no aparelho para funcionar offline |
@@ -32,7 +32,7 @@ O núcleo de cálculo está em TypeScript puro e testado (`npm test`, 15 testes;
 ## 1. Camadas e módulos
 
 ```
-trico-croche/
+knit_project/
 ├─ src/
 │  ├─ core/            ← TS puro: sem DOM, sem armazenamento. 100% testável.
 │  │  ├─ modelo.ts     tipos do documento (ModeloReceita, Secao, Regra…)
@@ -65,12 +65,11 @@ importa nada de fora. Assim o mesmo núcleo serve a PWA, um futuro app nativo e 
 
 **Stack:** Vite + React + TypeScript, `vite-plugin-pwa` (service worker e manifest). IndexedDB
 sem biblioteca e estado com um hook próprio (`useModelo`), sem Zustand: um modelo aberto por vez
-não pede mais que isso. Sem backend.
+não pede mais que isso. Backend: só o Supabase (ver Persistência).
 
-**Publicação:** o workflow do GitHub Pages (`.github/workflows/pages.yml`) roda os testes, faz o
-build em `trico-croche/` e copia `dist/` para `_site/trico-croche/`. O Vite usa `base: './'`, então
-o app funciona em qualquer subpasta, e o service worker fica restrito a `trico-croche/`, sem
-interferir nos outros apps do site.
+**Publicação:** o workflow `.github/workflows/pages.yml` roda os testes, faz o build e publica
+`dist/` no GitHub Pages (https://carolinawaldhelm.github.io/knit_project/) a cada push no `main`.
+O Vite usa `base: './'`, então o app funciona em qualquer subpasta.
 
 ### Fluxo de dados
 
