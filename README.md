@@ -1,4 +1,4 @@
-# Tricô & Crochê: receitas a partir da amostra
+# Knit Project: receitas de tricô e crochê a partir da amostra
 
 Endereço: **https://carolinawaldhelm.github.io/knit_project/**
 

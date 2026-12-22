@@ -33,7 +33,8 @@ export interface ArquivoBackup {
 
 /** Migrações encadeadas: cada função leva a versão N → N+1. */
 export const MIGRACOES: Record<number, (doc: any) => any> = {
-  // 1: (doc) => ({ ...doc, schemaVersion: 2, /* novo campo */ }),
+  // v2 só acrescenta campos opcionais (construtor livre: pecas, fantasias, derivadoDe).
+  1: (doc) => ({ ...doc, schemaVersion: 2 }),
 };
 
 export function migrar(doc: any): ModeloReceita {

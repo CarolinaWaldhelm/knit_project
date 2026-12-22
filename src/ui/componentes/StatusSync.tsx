@@ -18,6 +18,11 @@ export function StatusSync({ estado, onTentar }: { estado: EstadoSync; onTentar:
       {(estado.fase === 'erro' || estado.fase === 'offline') && (
         <button type="button" className="link" onClick={onTentar}>Tentar de novo</button>
       )}
+      {!!estado.ignorados && (
+        <span className="status-sync__extra">
+          {estado.ignorados} modelo(s) salvos por uma versão mais nova do app. Recarregue a página para atualizar.
+        </span>
+      )}
     </p>
   );
 }

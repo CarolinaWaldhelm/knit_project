@@ -72,7 +72,7 @@ export function Home({ avisar, email }: { avisar: (t: string) => void; email?: s
       <header className="home__topo">
         <img src="./icon.svg" alt="" width="44" height="44" />
         <div>
-          <h1>Tricô & Crochê</h1>
+          <h1>Knit Project</h1>
           <p className="subtitulo">Medidas em pontos e carreiras, a partir da sua amostra.</p>
         </div>
       </header>

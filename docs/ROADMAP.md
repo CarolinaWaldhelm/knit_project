@@ -1,0 +1,63 @@
+# Roteiro: v1.1 e v1.2
+
+## Decisões confirmadas
+
+| # | Tema | Decisão |
+|---|---|---|
+| 1 | Nomes dos pontos | **Ponto meia** = o ponto básico (o "V" no lado direito). **Ponto tricô** = o verso do ponto meia. Jersey = meia no direito e tricô no avesso |
+| 2 | Numeração | **Carreira 0** = a montagem (os pontos que entram na agulha). **Carreira 1** = a primeira depois dela. No plano, lado direito e avesso alternam (1 = direito, 2 = avesso…) |
+| 3 | Desenho | **2D plano**, sem 3D: o contorno de cada peça em escala, agrupado em vistas (frente, costas, mangas) |
+| 4 | Ponto fantasia | Um ponto diferente aplicado a um **trecho de pontos** dentro das carreiras. Ex.: carreira de 20 pts = 5 meia + 5 tricô + 5 fantasia + 5 meia. A usuária seleciona na grade onde vai cada um. Aparece como símbolo/cor, não como textura |
+| 5 | Medidas | Digitadas **em cm**; o app calcula pontos e carreiras pela amostra |
+| 6 | Adaptação | **Cópia independente** com link para o original |
+| 7 | Peças repetidas | **Duplicar peça** (ex.: a outra manga). Espelhamento automático fica para a v1.2 |
+| 8 | Acompanhamento | Carreira atual por peça, com o que muda na próxima carreira e "repetição 3 de 6" calculado sozinho |
+| 9 | Crochê | Entra junto na v1.1 |
+| 10 | Importação | Receitas em **português e inglês** (v1.2) |
+| 11 | Telas | Celular, iPad e computador: grade com zoom por pinça e seleção por toque/arraste; painéis lado a lado em telas largas |
+| 12 | Nome | **Knit Project** |
+
+## Modelo de dados (formato do documento: versão 2)
+
+A tabela `trico_modelos` não muda: o modelo continua inteiro em `documento`.
+
+- Modelos v1 são lidos sem alteração (molde base: retângulo).
+- Construtor livre = `molde: { tipo: 'livre' }` + `pecas[]`.
+- Um app desatualizado que encontra um documento mais novo **ignora aquele modelo e avisa**, em vez de travar a sincronização.
+
+```
+pecas: [{ id, nome, papel, direcao: 'baixo_para_cima' | 'cima_para_baixo', emRedondo, amostraId,
+          blocos: [ montar | trecho | forma | arrematar ],   ← em ordem de execução, medidas em cm
+          ajustes: [{ carreira, delta, onde }],               ← aumentos/diminuições marcados na grade
+          zonas:   [{ ponto, carreiras: {de, ate}, colunas: {de, ate} }] }]   ← intervalos, não células
+fantasias: [{ id, nome, simbolo, cor, legenda, multiplo? }]
+derivadoDe: { modeloId, nome, em }                            ← adaptação
+```
+
+- **Zonas** guardam retângulos em colunas da grade desenhada: ficam onde foram selecionadas,
+  mesmo quando a peça estreita. Uma peça de 100 × 300 tem 30 mil células na tela e umas 10 zonas
+  guardadas.
+- **A grade, a tabela carreira a carreira e o contorno 2D são calculados**, nunca guardados.
+- **Progresso** ("estou na carreira 57") vai numa tabela à parte, `trico_progresso`, para não
+  disputar com as edições do modelo.
+
+## v1.1 (MVP: casaco com barra + ponto meia/tricô + zona de fantasia + diminuição)
+
+1. Base: leitura tolerante na sincronização, formato v2, nome Knit Project, nomes dos pontos.
+2. Núcleo: compilar peça → carreiras (contagem de pontos, lado, eventos, avisos) e contorno em cm.
+3. Construtor: projeto livre com várias peças, blocos em cm, duplicar peça, tricô e crochê.
+4. Grade com símbolos: zoom, seleção de retângulo, aplicar ponto (meia, tricô, fantasia) e
+   marcar aumento/diminuição numa carreira.
+5. Esquema 2D em escala com vistas (frente, costas, mangas).
+6. Acompanhamento: carreira atual por peça, sincronizado.
+7. Adaptação: "Criar adaptação" com outro fio, agulha e amostra, recalculando tudo.
+
+## v1.2
+
+- Importar receita: formulário (amostra original + trechos em pontos/carreiras) com "como fica
+  com o meu fio" e "versão adaptada"; extração simples de texto em português e inglês
+  ("18 sts and 24 rows = 10 cm", "k2tog", "dim 1 pt de cada lado a cada 4 carr 6x") com revisão
+  manual dos campos.
+- Espelhamento (frente esquerda ↔ direita) e centralização de zonas.
+- Junção de peças; top-down com separação de mangas no construtor.
+- Leitura de receita com IA (opcional, via função no servidor).

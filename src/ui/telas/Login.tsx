@@ -25,7 +25,7 @@ export function Login() {
       <header className="home__topo">
         <img src="./icon.svg" alt="" width="44" height="44" />
         <div>
-          <h1>Tricô & Crochê</h1>
+          <h1>Knit Project</h1>
           <p className="subtitulo">Entre para ver e salvar seus modelos.</p>
         </div>
       </header>

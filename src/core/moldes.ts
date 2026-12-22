@@ -3,6 +3,7 @@
  * em `secoes` e `regras`. Novos moldes entram no registro sem mexer na UI.
  */
 import { BARRAS, PONTOS } from './catalogo.ts';
+import { compilarTodas, textoPeca } from './livre.ts';
 import {
   calcularGauge, converter, correntinhaBase, distribuir, fmt,
   type Conversao, type Gauge, type Restricao,
@@ -360,9 +361,34 @@ export const raglanTopDown: GeradorMolde = {
 // Registro e regeneração preservando edições do usuário (gancho v2)
 // ---------------------------------------------------------------------------
 
+const livre: GeradorMolde = {
+  tipo: 'livre',
+  nome: 'Construtor livre',
+  disponivelEm: 'v1.1',
+  medidas: [],
+  gerar(m) {
+    const pecas = compilarTodas(m);
+    if (!pecas.length) {
+      return { secoes: [], regras: [], conversoes: {}, instrucoes: [],
+        avisos: [{ nivel: 'erro', codigo: 'sem_pecas', mensagem: 'Adicione uma peça na aba Peças.' }] };
+    }
+    const secoes: Secao[] = pecas.map((c, i) => ({
+      id: c.peca.id, nome: c.peca.nome, papel: c.peca.vista === 'outra' ? 'outra' : c.peca.vista, ordem: i, origem: 'usuario',
+      amostraId: c.peca.amostraId ?? m.amostraPrincipalId, direcao: c.peca.direcao, emRedondo: c.peca.emRedondo,
+      alvo: { larguraCm: c.larguraMaxCm, alturaCm: c.alturaCm }, pontos: c.montagem, carreiras: c.linhas.length,
+    }));
+    const instrucoes = pecas.flatMap((c) => textoPeca(m, c));
+    const fantasias = (m.fantasias ?? []).filter((f) => pecas.some((c) => c.peca.zonas.some((z) => z.ponto === f.id)
+      || c.peca.blocos.some((b) => 'ponto' in b && b.ponto === f.id)));
+    for (const f of fantasias) instrucoes.push(`Legenda: ${f.simbolo} = ${f.nome}${f.legenda ? `: ${f.legenda}` : ''}.`);
+    return { secoes, regras: [], conversoes: {}, avisos: pecas.flatMap((c) => c.avisos), instrucoes };
+  },
+};
+
 export const MOLDES: Record<TipoMolde, GeradorMolde> = {
   retangulo,
   raglan_topdown: raglanTopDown,
+  livre,
 };
 
 export function gerarMolde(m: ModeloReceita): SaidaMolde {
@@ -374,6 +400,8 @@ export function gerarMolde(m: ModeloReceita): SaidaMolde {
  * Na v1 não há edição manual, então isto equivale a trocar tudo.
  */
 export function aplicarSaida(m: ModeloReceita, s: SaidaMolde): ModeloReceita {
+  // No construtor livre a fonte é `pecas`; as seções só espelham o resultado.
+  if (m.molde.tipo === 'livre') return { ...m, secoes: s.secoes, regras: [] };
   const manterSecoes = m.secoes.filter((x) => x.origem === 'usuario');
   const manterRegras = m.regras.filter((x) => x.origem === 'usuario' || x.travada);
   const idsMantidos = new Set(manterRegras.map((x) => x.id));

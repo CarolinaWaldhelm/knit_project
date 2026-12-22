@@ -37,18 +37,26 @@ export async function sair() {
 
 interface Linha { id: string; documento: unknown; atualizado_em: string; excluido_em: string | null }
 
-/** Todos os modelos da conta (inclusive os marcados como excluídos). */
-export async function baixar(): Promise<Remota[]> {
+/**
+ * Todos os modelos da conta (inclusive os marcados como excluídos).
+ * Um documento que este app não sabe ler (criado por uma versão mais nova)
+ * fica de fora e é contado em `ignorados`, em vez de travar a sincronização.
+ */
+export async function baixar(): Promise<{ remotas: Remota[]; ignorados: string[] }> {
   const { data, error } = await cliente()
     .from('trico_modelos')
     .select('id, documento, atualizado_em, excluido_em');
   if (error) throw error;
-  return (data as Linha[]).map((l) => ({
-    id: l.id,
-    documento: migrar(l.documento),
-    atualizadoEm: l.atualizado_em,
-    excluidoEm: l.excluido_em,
-  }));
+  const remotas: Remota[] = [];
+  const ignorados: string[] = [];
+  for (const l of data as Linha[]) {
+    try {
+      remotas.push({ id: l.id, documento: l.excluido_em ? (l.documento as Remota['documento']) : migrar(l.documento), atualizadoEm: l.atualizado_em, excluidoEm: l.excluido_em });
+    } catch {
+      ignorados.push(l.id);
+    }
+  }
+  return { remotas, ignorados };
 }
 
 /** Envia uma alteração. O servidor só aplica se for mais nova que a dele. */

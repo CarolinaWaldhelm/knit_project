@@ -11,8 +11,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {
-        name: 'Tricô & Crochê: receitas pela amostra',
-        short_name: 'Tricô & Crochê',
+        name: 'Knit Project: receitas de tricô e crochê pela amostra',
+        short_name: 'Knit Project',
         description: 'Transforme medidas em pontos e carreiras a partir da sua amostra.',
         lang: 'pt-BR',
         start_url: './',

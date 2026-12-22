@@ -24,9 +24,11 @@ export function gerarResumo(m: ModeloReceita, saida: SaidaMolde = gerarMolde(m))
   let p = `Ponto: ${m.ponto.codigo === 'fantasia' ? m.ponto.fantasia?.nome ?? 'Ponto fantasia' : ponto?.nome ?? m.ponto.codigo}`;
   const mult = m.ponto.fantasia?.multiploPontos;
   if (mult) p += ` (múltiplo de ${mult.de} + ${mult.mais})`;
-  L.push(p);
-  if (m.ponto.codigo === 'fantasia' && m.ponto.fantasia?.legenda) L.push(`  Legenda: ${m.ponto.fantasia.legenda}`);
-  if (m.ponto.barra) L.push(`Barra: ${m.ponto.barra.legenda ?? BARRAS[m.ponto.barra.codigo]?.nome ?? 'barra'}, ${fmt(m.ponto.barra.alturaCm)} cm`);
+  const livre = m.molde.tipo === 'livre';
+  if (!livre) L.push(p);
+  if (!livre && m.ponto.codigo === 'fantasia' && m.ponto.fantasia?.legenda) L.push(`  Legenda: ${m.ponto.fantasia.legenda}`);
+  if (m.derivadoDe) L.push(`Adaptação de: ${m.derivadoDe.nome}`);
+  if (!livre && m.ponto.barra) L.push(`Barra: ${m.ponto.barra.legenda ?? BARRAS[m.ponto.barra.codigo]?.nome ?? 'barra'}, ${fmt(m.ponto.barra.alturaCm)} cm`);
   L.push(`Amostra: ${a.pontos} pts × ${a.carreiras} carr em ${fmt(a.larguraCm)} × ${fmt(a.alturaCm)} cm` +
     ` → ${fmt(g.pts10)} pts e ${fmt(g.carr10)} carr em 10 cm${a.lavadaBloqueada ? ' (lavada/bloqueada)' : ''}`);
   const c = indiceCaimento({ tecnica: m.tecnica, ferramenta: m.ferramenta, fio: m.fio, ponto: m.ponto, gauge: g });

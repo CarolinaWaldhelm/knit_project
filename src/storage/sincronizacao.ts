@@ -15,6 +15,8 @@ export interface EstadoSync {
   pendentes: number;
   ultimaVez?: string;
   erro?: string;
+  /** Modelos da conta salvos por uma versão mais nova do app (não carregados aqui). */
+  ignorados?: number;
 }
 
 let estado: EstadoSync = { fase: 'desligado', pendentes: 0 };
@@ -88,8 +90,9 @@ export async function sincronizar(): Promise<EstadoSync> {
     }
 
     // 2) Baixa a conta e junta com a cópia local.
-    const remotas = await baixar();
-    const acoes = planejar(await local.todos(), remotas, await local.fila());
+    const { remotas, ignorados } = await baixar();
+    const fora = new Set(ignorados);
+    const acoes = planejar((await local.todos()).filter((m) => !fora.has(m.id)), remotas, (await local.fila()).filter((p) => !fora.has(p.id)));
     let mudou = false;
     for (const a of acoes) {
       if (a.tipo === 'gravarLocal') { await local.gravarDoServidor(a.modelo); mudou = true; }
@@ -98,7 +101,8 @@ export async function sincronizar(): Promise<EstadoSync> {
     }
     if (mudou) ouvintesDados.forEach((f) => f());
 
-    definir({ fase: 'ok', pendentes: (await local.fila()).length, ultimaVez: new Date().toISOString() });
+    definir({ fase: 'ok', pendentes: (await local.fila()).length, ultimaVez: new Date().toISOString(),
+      ignorados: ignorados.length });
   } catch (e) {
     const msg = traduzirErro(e);
     const offline = !navigator.onLine || /sem conexão/i.test(msg);

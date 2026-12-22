@@ -14,7 +14,7 @@
  *   a v1 grava valores padrão e não oferece UI para eles.
  */
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export type Id = string;
 export type ISODate = string;
@@ -138,7 +138,7 @@ export type TabelaMedidas = Record<Id, Partial<Record<ChaveMedida, number>>>;
 // Molde base (gerador procedural da v1)
 // ---------------------------------------------------------------------------
 
-export type TipoMolde = 'retangulo' | 'raglan_topdown';
+export type TipoMolde = 'retangulo' | 'raglan_topdown' | 'livre';
 
 export type ModoArredondamento = 'proximo' | 'cima' | 'baixo';
 
@@ -164,7 +164,77 @@ export interface ParamsRaglan {
 
 export type MoldeBase =
   | { tipo: 'retangulo'; versao: 1; params: ParamsRetangulo }
-  | { tipo: 'raglan_topdown'; versao: 1; params: ParamsRaglan };
+  | { tipo: 'raglan_topdown'; versao: 1; params: ParamsRaglan }
+  /** Construtor livre (v1.1): a peça vem de `pecas`, não de medidas. */
+  | { tipo: 'livre'; versao: 1; params: Record<string, never> };
+
+// ---------------------------------------------------------------------------
+// Construtor livre (v1.1): peças montadas por blocos, medidas em cm
+// ---------------------------------------------------------------------------
+
+/**
+ * Ponto de um trecho ou de uma zona da grade. Códigos fixos (meia, trico, liga,
+ * sanfona_1x1, sanfona_2x2; crochê: pbx, pb, mpa, pa) ou o id de uma `Fantasia`.
+ * A grade mostra o lado direito do trabalho.
+ */
+export type PontoLivre = string;
+
+/** Ponto fantasia do projeto: aparece na grade como símbolo/cor, não como textura. */
+export interface Fantasia {
+  id: Id;
+  nome: string;
+  /** 1 ou 2 caracteres mostrados na célula (ex.: "X"). */
+  simbolo: string;
+  cor: string;
+  legenda?: string;
+  /** Largura da repetição, em pontos (aviso quando a zona não fecha). */
+  multiploPontos?: number;
+}
+
+export type DirecaoPeca = 'baixo_para_cima' | 'cima_para_baixo';
+export type VistaPeca = 'frente' | 'costas' | 'manga' | 'outra';
+/** Onde entram aumentos/diminuições, olhando o desenho pelo lado direito. */
+export type LadoForma = 'bordas' | 'esquerda' | 'direita';
+
+export type BlocoPeca =
+  | { id: Id; tipo: 'montar'; larguraCm: number }
+  | { id: Id; tipo: 'trecho'; alturaCm: number; ponto: PontoLivre }
+  /** Aumenta ou diminui até a largura final, espalhando ao longo da altura. */
+  | { id: Id; tipo: 'forma'; alturaCm: number; larguraFinalCm: number; onde: LadoForma; ponto: PontoLivre }
+  | { id: Id; tipo: 'arrematar' };
+
+/** Aumento (delta > 0) ou diminuição (delta < 0) marcado numa carreira da grade. */
+export interface AjusteCarreira {
+  id: Id;
+  carreira: number;
+  delta: number;
+  onde: LadoForma | 'distribuido';
+}
+
+/**
+ * Retângulo da grade com outro ponto. Guarda colunas/carreiras da grade em que
+ * foi desenhado (`ref`): se a amostra mudar, a zona é reescalada na proporção.
+ */
+export interface ZonaPonto {
+  id: Id;
+  ponto: PontoLivre;
+  carreiras: { de: number; ate: number };
+  colunas: { de: number; ate: number };
+  ref: { colunas: number; carreiras: number };
+}
+
+export interface Peca {
+  id: Id;
+  nome: string;
+  vista: VistaPeca;
+  direcao: DirecaoPeca;
+  emRedondo: boolean;
+  /** Padrão: a amostra principal. */
+  amostraId?: Id;
+  blocos: BlocoPeca[];
+  ajustes: AjusteCarreira[];
+  zonas: ZonaPonto[];
+}
 
 // ---------------------------------------------------------------------------
 // Seções e regras (persistidas separadamente — gancho para v2/v3)
@@ -307,6 +377,12 @@ export interface ModeloReceita {
   molde: MoldeBase;
   secoes: Secao[];
   regras: Regra[];
+
+  /** Construtor livre (molde.tipo === 'livre'). */
+  pecas?: Peca[];
+  fantasias?: Fantasia[];
+  /** Adaptação: cópia independente com link para o modelo de origem. */
+  derivadoDe?: { modeloId: Id; nome: string; em: ISODate };
 
   /** @futuro v3 */
   eventos?: EventoCarreira[];

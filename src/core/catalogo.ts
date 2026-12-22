@@ -25,13 +25,13 @@ export const PONTOS: Record<Tecnica, InfoPonto[]> = {
       codigo: 'meia',
       nome: 'Ponto meia',
       fatorAbertura: 1.0,
-      descricao: 'Jersey: carreiras alternadas em meia e tricô (liso de um lado).',
+      descricao: 'O ponto básico (o "V"). Tecido liso (jersey): meia no lado direito e tricô no avesso.',
     },
     {
       codigo: 'trico',
       nome: 'Ponto tricô',
       fatorAbertura: 0.95,
-      descricao: 'Liga (garter): todas as carreiras iguais no plano; tecido com relevo, mais compacto na altura.',
+      descricao: 'O verso do ponto meia. Tecido todo em ponto tricô no plano: relevo de liga, mais compacto na altura.',
     },
     {
       codigo: 'fantasia',
