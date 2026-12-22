@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fmt } from '../../core/calculos.ts';
+import { estimarFio } from '../../core/fio.ts';
+import { CartaoFio } from '../componentes/CartaoFio.tsx';
 import { compilarPeca, compilarTodas, gaugeDaPeca, reescalarPeca } from '../../core/livre.ts';
 import type { Fantasia, ModeloReceita, VistaPeca } from '../../core/modelo.ts';
 import { novoId, repositorio } from '../../storage/indexeddb.ts';
@@ -16,6 +18,7 @@ const CORES = ['#c77d8f', '#5b8fb9', '#6aa36f', '#d49a3a', '#8e6bb8', '#4aa3a3']
 export function Pecas({ modelo: m, atualizar, avisar }: { modelo: ModeloReceita; atualizar: Atualizar; avisar: (t: string) => void }) {
   const comp = useMemo(() => compilarTodas(m), [m]);
   const original = useOriginal(m);
+  const fio = useMemo(() => estimarFio(m), [m]);
 
   function adicionar(tipo: ModeloPeca) {
     const p = novaPeca(m, tipo);
@@ -94,6 +97,7 @@ export function Pecas({ modelo: m, atualizar, avisar }: { modelo: ModeloReceita;
         </div>
       </section>
 
+      {comp.length > 0 && <CartaoFio est={fio} modeloId={m.id} />}
       <Fantasias modelo={m} atualizar={atualizar} />
     </div>
   );

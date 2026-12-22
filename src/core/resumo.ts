@@ -5,6 +5,7 @@ import { BARRAS, CATEGORIAS, PONTOS } from './catalogo.ts';
 import { calcularGauge, fmt, indiceCaimento, texDoRotulo } from './calculos.ts';
 import { gerarMolde, MOLDES, type SaidaMolde } from './moldes.ts';
 import type { ModeloReceita } from './modelo.ts';
+import { estimarFio, MARGEM_FIO } from './fio.ts';
 
 export function gerarResumo(m: ModeloReceita, saida: SaidaMolde = gerarMolde(m)): string {
   const L: string[] = [];
@@ -33,6 +34,13 @@ export function gerarResumo(m: ModeloReceita, saida: SaidaMolde = gerarMolde(m))
     ` → ${fmt(g.pts10)} pts e ${fmt(g.carr10)} carr em 10 cm${a.lavadaBloqueada ? ' (lavada/bloqueada)' : ''}`);
   const c = indiceCaimento({ tecnica: m.tecnica, ferramenta: m.ferramenta, fio: m.fio, ponto: m.ponto, gauge: g });
   if (c.classe) L.push(`Caimento estimado: ${c.classe} (índice ${fmt(c.indice!, 2)}, confiança ${({ alta: 'alta', media: 'média', baixa: 'baixa', nenhuma: '—' })[c.confianca]})`);
+
+  const est = estimarFio(m, saida);
+  if (est.gramas !== undefined) {
+    const partes = [`≈ ${fmt(est.gramas, 0)} g`, est.metros !== undefined && `${fmt(est.metros, 0)} m`].filter(Boolean).join(' / ');
+    L.push(`Fio estimado: ${partes}${est.comprar !== undefined ? ` → ${est.comprar} novelo${est.comprar === 1 ? '' : 's'} de ${fmt(est.gramasNovelo!)} g (com ${fmt(MARGEM_FIO * 100, 0)}% de margem)` : ''}` +
+      `${est.fora.length ? ` (sem: ${est.fora.join(', ')})` : ''}`);
+  }
 
   L.push('', 'INSTRUÇÕES');
   saida.instrucoes.forEach((t, i) => L.push(`${i + 1}. ${t}`));

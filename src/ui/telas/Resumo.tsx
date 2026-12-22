@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import type { ModeloReceita } from '../../core/modelo.ts';
 import { repositorio } from '../../storage/indexeddb.ts';
 import { Avisos } from '../componentes/Avisos.tsx';
+import { CartaoFio } from '../componentes/CartaoFio.tsx';
 import { baixar, nomeArquivo } from '../baixar.ts';
 import type { Derivados } from '../derivados.ts';
 
@@ -45,6 +46,8 @@ export function Resumo({ modelo: m, d, avisar }: { modelo: ModeloReceita; d: Der
   }
 
   return (
+    <>
+    {d.fio && <CartaoFio est={d.fio} modeloId={m.id} />}
     <section className="cartao resumo">
       <h2>Resumo</h2>
       <p className="descricao">Texto pronto para copiar, colar numa nota ou mandar por mensagem.</p>
@@ -57,5 +60,6 @@ export function Resumo({ modelo: m, d, avisar }: { modelo: ModeloReceita; d: Der
         <button type="button" className="botao" onClick={async () => baixar(await repositorio.exportar([m.id]), nomeArquivo(m.nome, 'json'))}>Exportar modelo (.json)</button>
       </div>
     </section>
+    </>
   );
 }

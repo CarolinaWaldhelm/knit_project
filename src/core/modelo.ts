@@ -107,6 +107,11 @@ export interface Amostra {
   carreiras: number;
   /** Medida após lavar/bloquear (recomendado). */
   lavadaBloqueada?: boolean;
+  /**
+   * Peso da amostra, para estimar quanto fio o projeto leva. Se a amostra
+   * pesada for maior que a área medida, larguraCm/alturaCm dão o tamanho dela.
+   */
+  peso?: { gramas: number; larguraCm?: number; alturaCm?: number };
   medidaEm?: ISODate;
   nota?: string;
 }

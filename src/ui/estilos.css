@@ -343,3 +343,6 @@ button, input, textarea { font: inherit; color: inherit; }
 .aviso .link { margin-left: 6px; }
 .total-peca { display: grid; gap: 8px; border-top: 1px solid var(--borda); padding-top: 12px; }
 .total-peca p { margin: 0; }
+.cartao-fio__principal { font-size: 1.35rem; margin: 0; }
+.cartao-fio__partes { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+.cartao-fio__partes li { display: flex; justify-content: space-between; border-bottom: 1px dashed var(--borda); padding: 2px 0; }

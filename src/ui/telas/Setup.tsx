@@ -155,6 +155,23 @@ export function Setup({ modelo: m, d, atualizar }: { modelo: ModeloReceita; d: D
           <CampoNumero rotulo="Altura medida" unidade="cm" min={0.1} valor={a.alturaCm || undefined} onChange={(n) => setAmostra({ alturaCm: n ?? 0 })} />
           <CampoNumero rotulo="Carreiras na altura" unidade="carr" min={0.5} valor={a.carreiras || undefined} onChange={(n) => setAmostra({ carreiras: n ?? 0 })} />
         </div>
+        <div className="grade-2">
+          <CampoNumero rotulo="Peso da amostra (opcional)" unidade="g" min={0.1} valor={a.peso?.gramas}
+            dica="Para calcular quantos novelos comprar. Uma balança de cozinha serve."
+            onChange={(gramas) => setAmostra({ peso: gramas ? { ...a.peso, gramas } : undefined })} />
+        </div>
+        {a.peso?.gramas ? (
+          <details className="detalhes" open={!!(a.peso.larguraCm || a.peso.alturaCm)}>
+            <summary>A amostra pesada é maior que a área medida?</summary>
+            <p className="campo__dica">Se você contou os pontos só no meio da amostra, informe o tamanho dela inteira. Em branco = {fmt(a.larguraCm || 0)} × {fmt(a.alturaCm || 0)} cm.</p>
+            <div className="grade-2">
+              <CampoNumero rotulo="Largura da amostra inteira" unidade="cm" min={0.1} valor={a.peso.larguraCm}
+                onChange={(larguraCm) => setAmostra({ peso: { ...a.peso!, larguraCm } })} />
+              <CampoNumero rotulo="Altura da amostra inteira" unidade="cm" min={0.1} valor={a.peso.alturaCm}
+                onChange={(alturaCm) => setAmostra({ peso: { ...a.peso!, alturaCm } })} />
+            </div>
+          </details>
+        ) : null}
         <label className="checkbox">
           <input type="checkbox" checked={!!a.lavadaBloqueada} onChange={(e) => setAmostra({ lavadaBloqueada: e.target.checked })} />
           Amostra lavada / bloqueada

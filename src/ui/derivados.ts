@@ -2,6 +2,7 @@ import { calcularGauge, indiceCaimento, type Caimento, type Gauge } from '../cor
 import type { Amostra, Aviso, ModeloReceita } from '../core/modelo.ts';
 import { aplicarSaida, gerarMolde, type SaidaMolde } from '../core/moldes.ts';
 import { gerarResumo } from '../core/resumo.ts';
+import { estimarFio, type EstimativaFio } from '../core/fio.ts';
 
 export function amostraPrincipal(m: ModeloReceita): Amostra {
   return m.amostras.find((a) => a.id === m.amostraPrincipalId) ?? m.amostras[0];
@@ -16,6 +17,7 @@ export interface Derivados {
   caimento: Caimento;
   saida?: SaidaMolde;
   resumo?: string;
+  fio?: EstimativaFio;
   /** Mensagem quando ainda não dá para calcular o molde. */
   bloqueio?: Aviso;
 }
@@ -28,7 +30,7 @@ export function derivar(m: ModeloReceita): Derivados {
   }
   const saida = gerarMolde(m);
   const bloqueio = saida.instrucoes.length === 0 ? saida.avisos.find((a) => a.nivel === 'erro') : undefined;
-  return { gauge, caimento, saida, bloqueio, resumo: bloqueio ? undefined : gerarResumo(m, saida) };
+  return { gauge, caimento, saida, bloqueio, fio: estimarFio(m, saida), resumo: bloqueio ? undefined : gerarResumo(m, saida) };
 }
 
 /** Prepara o documento para salvar: persiste seções/regras geradas e o cache do resultado. */

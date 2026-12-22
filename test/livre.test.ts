@@ -144,3 +144,38 @@ test('progresso: o registro mais recente vence', async () => {
   assert.equal(novo.tabela['m:p'].carreira, 12);
   assert.equal(novo.mudou, true);
 });
+
+test('fio: peso da amostra → gramas, metros e novelos', async () => {
+  const { estimarFio, gramasPorPonto } = await import('../src/core/fio.ts');
+  const m = casaco();
+  // 20 pts × 28 carr em 10 × 10 cm pesando 5,6 g → 0,01 g por ponto
+  m.amostras = [{ ...m.amostras[0], peso: { gramas: 5.6 } }];
+  assert.ok(Math.abs(gramasPorPonto(m.amostras[0])! - 0.01) < 1e-12);
+  // amostra inteira 15 × 15 cm pesando 12,6 g: mesmo fio
+  assert.ok(Math.abs(gramasPorPonto({ ...m.amostras[0], peso: { gramas: 12.6, larguraCm: 15, alturaCm: 15 } })! - 0.01) < 1e-12);
+  m.fio = { ...m.fio, tex: undefined, rotulo: { metros: 100, gramas: 50 } };
+  const e = estimarFio(m);
+  const c = compilarPeca(m, m.pecas![0]);
+  const pts = c.montagem + c.linhas.reduce((s, l) => s + (l.antes + l.depois) / 2, 0);
+  assert.ok(Math.abs(e.gramas! - pts * 0.01) < 1e-9);
+  assert.ok(Math.abs(e.metros! - e.gramas! * 2) < 1e-9);
+  assert.equal(e.comprar, Math.ceil((e.gramas! / 50) * 1.1));
+  assert.deepEqual(e.falta, []);
+  // sem rótulo: só gramas
+  const s = estimarFio({ ...m, fio: { ...m.fio, rotulo: undefined } });
+  assert.equal(s.comprar, undefined);
+  assert.deepEqual(s.falta, ['rotulo']);
+  const r = gerarResumo(m, gerarMolde(m));
+  assert.match(r, /Fio estimado: ≈ \d+ g \/ \d+ m → \d+ novelos? de 50 g \(com 10% de margem\)/);
+});
+
+test('fio: molde retângulo conta pontos × carreiras', async () => {
+  const { estimarFio } = await import('../src/core/fio.ts');
+  const m = cachecol();
+  m.amostras = m.amostras.map((a) => ({ ...a, peso: { gramas: 10 } }));
+  const saida = gerarMolde(m);
+  const e = estimarFio(m, saida);
+  const esperado = saida.secoes.reduce((t, s) => t + s.pontos! * s.carreiras!, 0);
+  assert.equal(e.pontos, esperado);
+  assert.ok(e.gramas! > 0);
+});
