@@ -8,7 +8,7 @@ import { StatusSync } from '../componentes/StatusSync.tsx';
 import { useEstadoSync } from '../sessao.ts';
 import type { ResumoLista } from '../../storage/repositorio.ts';
 import { baixar } from '../baixar.ts';
-import { novoModelo } from '../novoModelo.ts';
+import { adaptacao, novoModelo } from '../novoModelo.ts';
 import { irPara } from '../rotas.ts';
 
 function quando(iso: string): string {
@@ -40,10 +40,19 @@ export function Home({ avisar, email }: { avisar: (t: string) => void; email?: s
     try { await sair(); } finally { await local.limpar(); }
   }
 
-  async function criar() {
-    const m = novoModelo();
+  async function criar(tipo: 'livre' | 'retangulo') {
+    const m = novoModelo(tipo);
     await repositorio.salvar(m);
     irPara({ tela: 'modelo', id: m.id, passo: 'setup' });
+  }
+
+  async function adaptar(r: ResumoLista) {
+    const m = await repositorio.obter(r.id);
+    if (!m) return;
+    const a = adaptacao(m);
+    await repositorio.salvar(a);
+    avisar('Adaptação criada: troque fio, agulha e amostra');
+    irPara({ tela: 'modelo', id: a.id, passo: 'setup' });
   }
 
   async function excluir(m: ResumoLista) {
@@ -54,7 +63,7 @@ export function Home({ avisar, email }: { avisar: (t: string) => void; email?: s
   }
 
   async function exportarTodos() {
-    baixar(await repositorio.exportar(), `trico-croche-backup-${new Date().toISOString().slice(0, 10)}.json`);
+    baixar(await repositorio.exportar(), `knit-project-backup-${new Date().toISOString().slice(0, 10)}.json`);
   }
 
   async function importar(f: File) {
@@ -87,7 +96,16 @@ export function Home({ avisar, email }: { avisar: (t: string) => void; email?: s
         </div>
       )}
 
-      <button type="button" className="botao botao--primario botao--grande" onClick={criar}>+ Novo modelo</button>
+      <div className="novo">
+        <button type="button" className="botao botao--primario botao--grande" onClick={() => criar('livre')}>
+          + Novo projeto
+          <span className="botao__sub">Peças montadas por blocos, grade e esquema</span>
+        </button>
+        <button type="button" className="botao botao--grande" onClick={() => criar('retangulo')}>
+          + Molde retângulo
+          <span className="botao__sub">Cachecol, manta ou painel reto</span>
+        </button>
+      </div>
 
       <section aria-labelledby="titulo-lista">
         <h2 id="titulo-lista" className="secao-titulo">Meus modelos</h2>
@@ -95,7 +113,7 @@ export function Home({ avisar, email }: { avisar: (t: string) => void; email?: s
         {lista && lista.length === 0 && (
           <div className="vazio">
             <p><strong>Nenhum modelo ainda.</strong></p>
-            <p>Crie o primeiro: escolha a técnica, informe a amostra e as medidas, e o app calcula os números.</p>
+            <p>Crie o primeiro: informe a amostra, monte as peças em cm e o app calcula pontos e carreiras.</p>
           </div>
         )}
         <ul className="lista-modelos">
@@ -109,6 +127,8 @@ export function Home({ avisar, email }: { avisar: (t: string) => void; email?: s
               <div className="cartao-modelo__acoes">
                 <a className="botao botao--pequeno" href={`#/modelo/${m.id}/resumo`}>Resumo</a>
                 <button type="button" className="botao botao--pequeno" onClick={async () => { await repositorio.duplicar(m.id); avisar('Modelo duplicado'); void recarregar(); }}>Duplicar</button>
+                <button type="button" className="botao botao--pequeno" onClick={() => void adaptar(m)}
+                  title="Cópia independente para outro fio, agulha e amostra">Adaptar</button>
                 <button type="button" className="botao botao--pequeno botao--perigo" onClick={() => excluir(m)}>Excluir</button>
               </div>
             </li>

@@ -10,6 +10,14 @@ funcionar sem internet. A chave pública já está em `src/config.ts` (sem ela, 
 amostra, simulador de caimento) · molde Retângulo/painel com conversão e arredondamento visível ·
 resumo copiável.
 
+**v1.1 (construtor livre):** projeto com várias peças (costas, frentes, mangas), cada uma montada
+por blocos em cm (montagem, trechos retos, aumentar/diminuir até uma largura, arremate), de baixo
+para cima ou de cima para baixo, no plano ou em redondo, em tricô ou crochê · grade pelo lado
+direito com seleção de áreas (ponto meia, ponto tricô, pontos fantasia com símbolo e cor) e
+aumentos/diminuições marcados na carreira · esquema 2D em escala por vista · acompanhamento
+carreira a carreira, sincronizado entre aparelhos · adaptação (cópia com outro fio, agulha e
+amostra) · desfazer/refazer. Detalhes e decisões em [docs/ROADMAP.md](docs/ROADMAP.md).
+
 - [docs/ARQUITETURA.md](docs/ARQUITETURA.md): telas e componentes, modelo de dados, ganchos v2/v3, viabilidade × risco
 - [docs/FORMULAS.md](docs/FORMULAS.md): amostra, arredondamento, múltiplos, índice de caimento, raglan
 - [src/core/modelo.ts](src/core/modelo.ts): modelo de dados
@@ -32,6 +40,8 @@ Projeto: `fwbzoqesfpdqihfhhhhn` (https://fwbzoqesfpdqihfhhhhn.supabase.co).
 1. **Tabela e regras de acesso.** No painel do Supabase: **SQL Editor** → **New query** → colar
    todo o conteúdo de [`supabase/schema.sql`](supabase/schema.sql) → **Run**. Deve aparecer
    "Success. No rows returned". Pode rodar de novo quando o arquivo mudar: não apaga dados.
+   A v1.1 acrescentou a tabela `trico_progresso` (acompanhamento): rode o arquivo de novo depois
+   de atualizar. Enquanto não rodar, o progresso fica só no aparelho e o app avisa.
 2. **Sua conta.** **Authentication** → **Users** → **Add user** → **Create new user**: e-mail e
    senha, marque **Auto Confirm User** e clique em **Create user**. Repita para cada pessoa.
 3. **Fechar o cadastro.** **Authentication** → **Sign In / Providers**: deixe **Email** ligado e
@@ -42,7 +52,7 @@ Projeto: `fwbzoqesfpdqihfhhhhn` (https://fwbzoqesfpdqihfhhhhn.supabase.co).
    `secret` / `service_role`.
 
 Como fica protegido:
-- Cada pessoa logada lê e altera só os próprios modelos (row-level security por `user_id`).
+- Cada pessoa logada lê e altera só os próprios modelos e o próprio progresso (row-level security por `user_id`).
 - Sem login, a chave pública não lê nem grava nada.
 - O app grava pela função `trico_salvar`, que só substitui a versão do banco se a que chega for
   mais nova. Um aparelho que ficou offline com uma versão antiga não apaga a edição feita depois
@@ -55,6 +65,9 @@ Como sincroniza:
 - Excluir marca o modelo como excluído no banco (`excluido_em`), para sumir dos outros aparelhos.
 - No primeiro login, modelos que já estavam só no navegador sobem para a conta.
 - Sair da conta apaga a cópia do aparelho; se houver algo ainda não enviado, o app avisa antes.
+- A carreira atual de cada peça (aba Tricotar) vai para `trico_progresso`, separada do modelo,
+  pela função `trico_progresso_salvar` (também vale a mais recente).
+- Um modelo salvo por uma versão mais nova do app é ignorado (com aviso) em vez de travar a sincronização.
 
 ## Colocar no ar (GitHub Pages)
 

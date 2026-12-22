@@ -381,7 +381,7 @@ const livre: GeradorMolde = {
     const fantasias = (m.fantasias ?? []).filter((f) => pecas.some((c) => c.peca.zonas.some((z) => z.ponto === f.id)
       || c.peca.blocos.some((b) => 'ponto' in b && b.ponto === f.id)));
     for (const f of fantasias) instrucoes.push(`Legenda: ${f.simbolo} = ${f.nome}${f.legenda ? `: ${f.legenda}` : ''}.`);
-    return { secoes, regras: [], conversoes: {}, avisos: pecas.flatMap((c) => c.avisos), instrucoes };
+    return { secoes, regras: [], conversoes: {}, avisos: pecas.flatMap((c) => c.avisos.map((a) => ({ ...a, mensagem: `${c.peca.nome}: ${a.mensagem}` }))), instrucoes };
   },
 };
 

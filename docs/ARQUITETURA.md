@@ -1,4 +1,6 @@
-# Arquitetura — app de receitas de tricô e crochê (v1)
+# Arquitetura — Knit Project (v1)
+
+> A v1.1 (construtor livre, acompanhamento, adaptação) está descrita em [ROADMAP.md](ROADMAP.md).
 
 PWA *offline-first*, sem login. A v1 cobre: setup (técnica, fio, agulha, ponto, amostra),
 **um** molde base e um resumo copiável. Tudo fica no aparelho (IndexedDB), com backup em JSON.

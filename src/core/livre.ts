@@ -391,39 +391,44 @@ export function contorno(c: PecaCompilada): { x: number; y: number }[] {
 }
 
 export function nomeTextura(m: ModeloReceita, p: PontoLivre): string {
-  return infoPonto(m, p).nome.toLowerCase();
+  const i = infoPonto(m, p);
+  return i.fantasia ? i.nome : i.nome.toLowerCase();
 }
 
-/** Passo a passo da peça, usado pelo resumo copiável. */
+/** Passo a passo da peça, usado pelo resumo copiável (em ordem de carreira). */
 export function textoPeca(m: ModeloReceita, c: PecaCompilada): string[] {
   const g = c.gauge;
   if (!g || !c.linhas.length && !c.montagem) return [];
-  const r: string[] = [];
   const dir = c.peca.direcao === 'baixo_para_cima' ? 'de baixo para cima' : 'de cima para baixo';
-  r.push(`${c.peca.nome} (${dir}${c.peca.emRedondo ? ', em redondo' : ''}): ${fmt(c.larguraMaxCm)} cm de largura máxima × ${fmt(c.alturaCm)} cm.`);
+  const itens: { n: number; ordem: number; t: string }[] = [];
   for (const b of c.blocos) {
     const bloco = c.peca.blocos.find((x) => x.id === b.blocoId)!;
     if (b.tipo === 'montar') {
-      r.push(m.tecnica === 'croche'
+      itens.push({ n: 0, ordem: 0, t: m.tecnica === 'croche'
         ? `Carreira 0: correntinha de ${b.pontosFim} pts (+ as correntinhas de subida do ponto) = ${fmt(b.pontosFim / g.ptsPorCm)} cm.`
-        : `Carreira 0: montar ${b.pontosFim} pts (${fmt(b.pontosFim / g.ptsPorCm)} cm).`);
+        : `Carreira 0: montar ${b.pontosFim} pts (${fmt(b.pontosFim / g.ptsPorCm)} cm).` });
     } else if (b.tipo === 'arrematar') {
-      r.push(`Arrematar os ${b.pontosInicio} pts.`);
+      itens.push({ n: b.de + 0.5, ordem: 9, t: `Arrematar os ${b.pontosInicio} pts.` });
     } else {
       const ponto = 'ponto' in bloco ? nomeTextura(m, bloco.ponto) : '';
-      r.push(`Carreiras ${b.de}–${b.ate}, ${ponto}: ${b.texto}.`);
+      itens.push({ n: b.de, ordem: 1, t: `Carreiras ${b.de}–${b.ate}, ${ponto}: ${b.texto}.` });
     }
   }
-  for (const a of [...c.peca.ajustes].sort((x, y) => x.carreira - y.carreira)) {
+  for (const a of c.peca.ajustes) {
     const l = c.linhas[a.carreira - 1];
     if (!l || !a.delta) continue;
-    r.push(`Carreira ${a.carreira}: ${textoEvento({ tipo: a.delta > 0 ? 'aumento' : 'diminuicao', pontos: Math.abs(a.delta), onde: a.onde })} (fica com ${l.depois} pts).`);
+    itens.push({ n: a.carreira, ordem: 3, t: `Carreira ${a.carreira}: ${textoEvento({ tipo: a.delta > 0 ? 'aumento' : 'diminuicao', pontos: Math.abs(a.delta), onde: a.onde })} (fica com ${l.depois} pts).` });
   }
   for (const z of c.peca.zonas) {
     const a = zonaAtual(z, c.colunas, c.linhas.length);
-    r.push(`${infoPonto(m, z.ponto).nome}: carreiras ${a.cde}–${Math.min(a.cate, c.linhas.length)}, colunas ${a.de + 1}–${a.ate + 1} da grade (contando da esquerda, pelo lado direito).`);
+    if (a.cde > c.linhas.length) continue;
+    itens.push({ n: a.cde, ordem: 2, t: `Carreiras ${a.cde}–${Math.min(a.cate, c.linhas.length)}: ${infoPonto(m, z.ponto).nome} nas colunas ${a.de + 1}–${a.ate + 1} da grade (contando da esquerda, pelo lado direito).` });
   }
-  return r;
+  itens.sort((x, y) => x.n - y.n || x.ordem - y.ordem);
+  return [
+    `${c.peca.nome.toUpperCase()} (${dir}${c.peca.emRedondo ? ', em redondo' : ', no plano'}): ${fmt(c.larguraMaxCm)} cm de largura máxima × ${fmt(c.alturaCm)} cm.`,
+    ...itens.map((x) => x.t),
+  ];
 }
 
 export function compilarTodas(m: ModeloReceita): PecaCompilada[] {

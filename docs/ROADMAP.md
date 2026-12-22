@@ -41,7 +41,7 @@ derivadoDe: { modeloId, nome, em }                            ← adaptação
 - **Progresso** ("estou na carreira 57") vai numa tabela à parte, `trico_progresso`, para não
   disputar com as edições do modelo.
 
-## v1.1 (MVP: casaco com barra + ponto meia/tricô + zona de fantasia + diminuição)
+## v1.1 (MVP: casaco com barra + ponto meia/tricô + zona de fantasia + diminuição): feito
 
 1. Base: leitura tolerante na sincronização, formato v2, nome Knit Project, nomes dos pontos.
 2. Núcleo: compilar peça → carreiras (contagem de pontos, lado, eventos, avisos) e contorno em cm.
@@ -51,6 +51,19 @@ derivadoDe: { modeloId, nome, em }                            ← adaptação
 5. Esquema 2D em escala com vistas (frente, costas, mangas).
 6. Acompanhamento: carreira atual por peça, sincronizado.
 7. Adaptação: "Criar adaptação" com outro fio, agulha e amostra, recalculando tudo.
+
+### Como ficou
+
+- Núcleo em `src/core/livre.ts`: `compilarPeca` gera as carreiras (pontos antes/depois, lado,
+  eventos com "3ª de 6", coluna inicial na grade), `celula` resolve o ponto de cada célula
+  (trecho + zonas), `instrucaoCarreira` escreve a carreira na ordem de trabalho (no avesso, meia e
+  tricô trocam), `contorno` dá o polígono em cm e `textoPeca` o passo a passo do resumo.
+- Aumentar/diminuir até uma largura: os eventos ficam espaçados por igual e, no plano, com
+  intervalo par para caírem sempre no lado direito.
+- Barra sanfona: aviso quando a contagem não fecha o múltiplo (1x1: 2 + 1; 2x2: 4 + 2 no plano).
+- Telas: Setup · Peças (lista, pontos fantasia, comparação da adaptação) · editor da peça (blocos +
+  grade, lado a lado a partir de 1000 px) · Esquema · Tricotar · Resumo.
+- Desfazer/refazer (50 passos): cada clique é um passo; digitar no mesmo campo conta como um.
 
 ## v1.2
 

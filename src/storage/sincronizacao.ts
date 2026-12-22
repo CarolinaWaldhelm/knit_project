@@ -8,7 +8,8 @@
  */
 import { local, quandoAlterar } from './indexeddb.ts';
 import { planejar } from './mesclagem.ts';
-import { baixar, enviar, traduzirErro } from './nuvem.ts';
+import { baixar, baixarProgresso, enviar, enviarProgresso, faltaTabela, traduzirErro } from './nuvem.ts';
+import { aplicarRemotos, confirmarProgresso, pendentesProgresso, quandoMarcar } from './progresso.ts';
 
 export interface EstadoSync {
   fase: 'desligado' | 'sincronizando' | 'ok' | 'offline' | 'erro';
@@ -17,6 +18,8 @@ export interface EstadoSync {
   erro?: string;
   /** Modelos da conta salvos por uma versão mais nova do app (não carregados aqui). */
   ignorados?: number;
+  /** A tabela de progresso não existe no Supabase: o acompanhamento fica só no aparelho. */
+  progressoSoLocal?: boolean;
 }
 
 let estado: EstadoSync = { fase: 'desligado', pendentes: 0 };
@@ -56,6 +59,7 @@ export async function iniciar(userId: string) {
   }
   await local.setMeta('dono', userId);
   usuario = userId;
+  quandoMarcar(() => agendar(1500));
   quandoAlterar(() => {
     // Mostra na hora que há algo a enviar (o envio em si sai ~1,5 s depois).
     void local.fila().then((f) => definir({ pendentes: f.length }));
@@ -70,6 +74,7 @@ export function parar() {
   usuario = undefined;
   clearTimeout(timer);
   quandoAlterar(() => {});
+  quandoMarcar(() => {});
   document.removeEventListener('visibilitychange', aoVoltar);
   removeEventListener('online', aoConectar);
   definir({ fase: 'desligado', pendentes: 0, erro: undefined });
@@ -101,8 +106,18 @@ export async function sincronizar(): Promise<EstadoSync> {
     }
     if (mudou) ouvintesDados.forEach((f) => f());
 
+    // 3) Progresso do acompanhamento: separado, e sem travar os modelos se a tabela faltar.
+    let progressoSoLocal = false;
+    try {
+      for (const r of await pendentesProgresso()) { await enviarProgresso(r); await confirmarProgresso(r); }
+      await aplicarRemotos(await baixarProgresso());
+    } catch (e) {
+      if (faltaTabela(e)) progressoSoLocal = true;
+      else throw e;
+    }
+
     definir({ fase: 'ok', pendentes: (await local.fila()).length, ultimaVez: new Date().toISOString(),
-      ignorados: ignorados.length });
+      ignorados: ignorados.length, progressoSoLocal });
   } catch (e) {
     const msg = traduzirErro(e);
     const offline = !navigator.onLine || /sem conexão/i.test(msg);

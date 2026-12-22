@@ -114,3 +114,15 @@ test('migração v1 → v2 mantém o modelo', () => {
   assert.equal(v2.nome, v1.nome);
   assert.throws(() => migrar({ ...v1, schemaVersion: 3 }));
 });
+
+test('progresso: o registro mais recente vence', async () => {
+  const { mesclarProgresso } = await import('../src/storage/progresso.ts');
+  const local = { 'm:p': { modeloId: 'm', pecaId: 'p', carreira: 10, atualizadoEm: '2026-12-22T10:00:00Z', pendente: true } };
+  const velho = mesclarProgresso(local, [{ modeloId: 'm', pecaId: 'p', carreira: 3, atualizadoEm: '2026-12-22T09:00:00Z' }]);
+  assert.equal(velho.tabela['m:p'].carreira, 10);
+  assert.equal(velho.mudou, false);
+  const novo = mesclarProgresso(local, [{ modeloId: 'm', pecaId: 'p', carreira: 12, atualizadoEm: '2026-12-22T11:00:00Z' }]);
+  assert.equal(novo.tabela['m:p'].carreira, 12);
+  assert.equal(novo.tabela['m:p'].pendente, false);
+  assert.equal(novo.mudou, true);
+});

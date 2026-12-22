@@ -57,6 +57,11 @@ export function Setup({ modelo: m, d, atualizar }: { modelo: ModeloReceita; d: D
 
   return (
     <div className="setup">
+      {m.derivadoDe && (
+        <p className="aviso aviso--info">
+          Adaptação de “{m.derivadoDe.nome}”. Troque aqui o fio, a agulha e a amostra: pontos e carreiras são recalculados pelas medidas em cm, e o original não muda.
+        </p>
+      )}
       <section className="cartao">
         <h2>Técnica</h2>
         <Escolha rotulo="Técnica" ocultarRotulo estilo="segmentado" valor={m.tecnica}
@@ -92,7 +97,8 @@ export function Setup({ modelo: m, d, atualizar }: { modelo: ModeloReceita; d: D
       </section>
 
       <section className="cartao">
-        <h2>Ponto</h2>
+        <h2>{m.molde.tipo === 'livre' ? 'Ponto da amostra' : 'Ponto'}</h2>
+        {m.molde.tipo === 'livre' && <p className="descricao">O ponto em que você fez a amostra. Os pontos de cada trecho e os pontos fantasia ficam na aba Peças.</p>}
         <Escolha rotulo="Tipo de ponto" ocultarRotulo valor={m.ponto.codigo}
           opcoes={pontos.map((p) => ({ valor: p.codigo, texto: p.abreviacao ? `${p.nome} (${p.abreviacao})` : p.nome, dica: p.descricao }))}
           onChange={(codigo) => setPonto((x) => ({ ...x, codigo }))} />
@@ -122,7 +128,7 @@ export function Setup({ modelo: m, d, atualizar }: { modelo: ModeloReceita; d: D
           </div>
         )}
 
-        {m.tecnica === 'trico' && (
+        {m.tecnica === 'trico' && m.molde.tipo !== 'livre' && (
           <div className="painel-barra">
             <Escolha rotulo="Barra (opcional)" valor={m.ponto.barra?.codigo ?? 'nenhuma'} opcoes={BARRAS_OPCOES}
               onChange={(v) => atualizar((x) => {

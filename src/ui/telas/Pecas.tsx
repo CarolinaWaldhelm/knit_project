@@ -1,0 +1,169 @@
+import { useEffect, useMemo, useState } from 'react';
+import { fmt } from '../../core/calculos.ts';
+import { compilarPeca, compilarTodas } from '../../core/livre.ts';
+import type { Fantasia, ModeloReceita, VistaPeca } from '../../core/modelo.ts';
+import { novoId, repositorio } from '../../storage/indexeddb.ts';
+import { CampoNumero } from '../componentes/CampoNumero.tsx';
+import { MiniContorno } from '../componentes/Contorno.tsx';
+import { duplicarPeca, novaPeca, type ModeloPeca } from '../novoModelo.ts';
+import { hrefRota, irPara } from '../rotas.ts';
+
+type Atualizar = (f: (m: ModeloReceita) => ModeloReceita) => void;
+
+export const NOME_VISTA: Record<VistaPeca, string> = { frente: 'Frente', costas: 'Costas', manga: 'Manga', outra: 'Outra' };
+const CORES = ['#c77d8f', '#5b8fb9', '#6aa36f', '#d49a3a', '#8e6bb8', '#4aa3a3'];
+
+export function Pecas({ modelo: m, atualizar, avisar }: { modelo: ModeloReceita; atualizar: Atualizar; avisar: (t: string) => void }) {
+  const comp = useMemo(() => compilarTodas(m), [m]);
+  const original = useOriginal(m);
+
+  function adicionar(tipo: ModeloPeca) {
+    const p = novaPeca(m, tipo);
+    atualizar((x) => ({ ...x, pecas: [...(x.pecas ?? []), p] }));
+    irPara({ tela: 'modelo', id: m.id, passo: 'pecas', pecaId: p.id });
+  }
+
+  return (
+    <div className="setup">
+      {m.derivadoDe && (
+        <section className="cartao cartao--destaque">
+          <h2>Adaptação de “{m.derivadoDe.nome}”</h2>
+          <p className="descricao">Troque fio, agulha e amostra no Setup: as peças são recalculadas pelas medidas em cm. O original não muda.</p>
+          {original && (
+            <table className="tabela-comparacao">
+              <thead><tr><th>Peça</th><th>Original</th><th>Agora</th></tr></thead>
+              <tbody>
+                {comp.map((c) => {
+                  const p0 = original.pecas?.find((p) => p.id === c.peca.id);
+                  const c0 = p0 && compilarPeca(original, p0);
+                  return (
+                    <tr key={c.peca.id}>
+                      <td>{c.peca.nome}</td>
+                      <td>{c0 ? `${c0.montagem} pts × ${c0.linhas.length} carr` : '—'}</td>
+                      <td>{c.montagem} pts × {c.linhas.length} carr</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
+
+      <section className="cartao">
+        <h2>Peças</h2>
+        {!comp.length && <p className="descricao">Comece por uma peça. Ela já vem com blocos de exemplo (barra, corpo, cava) em cm, para você ajustar.</p>}
+        <ul className="lista-pecas">
+          {comp.map((c) => (
+            <li key={c.peca.id} className="cartao-peca">
+              <a className="cartao-peca__principal" href={hrefRota({ tela: 'modelo', id: m.id, passo: 'pecas', pecaId: c.peca.id })}>
+                <MiniContorno modelo={m} c={c} />
+                <span className="cartao-peca__texto">
+                  <strong>{c.peca.nome}</strong>
+                  <span className="cartao-modelo__meta">
+                    {NOME_VISTA[c.peca.vista]} · {c.linhas.length
+                      ? `${fmt(c.larguraMaxCm)} × ${fmt(c.alturaCm)} cm · ${c.montagem} pts · ${c.linhas.length} carr`
+                      : 'sem carreiras ainda'}
+                  </span>
+                  {c.avisos.some((a) => a.nivel !== 'info') && <span className="cartao-peca__aviso">{c.avisos.filter((a) => a.nivel !== 'info').length} aviso(s)</span>}
+                </span>
+              </a>
+              <div className="cartao-modelo__acoes">
+                <a className="botao botao--pequeno" href={hrefRota({ tela: 'modelo', id: m.id, passo: 'pecas', pecaId: c.peca.id })}>Editar</a>
+                <button type="button" className="botao botao--pequeno" onClick={() => {
+                  atualizar((x) => ({ ...x, pecas: [...(x.pecas ?? []), duplicarPeca(c.peca)] }));
+                  avisar('Peça duplicada');
+                }}>Duplicar</button>
+                <button type="button" className="botao botao--pequeno botao--perigo" onClick={() => {
+                  if (confirm(`Excluir a peça “${c.peca.nome}”?`)) atualizar((x) => ({ ...x, pecas: x.pecas?.filter((p) => p.id !== c.peca.id) }));
+                }}>Excluir</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div>
+          <p className="campo__rotulo">Nova peça</p>
+          <div className="linha-botoes">
+            <button type="button" className="botao" onClick={() => adicionar('costas')}>+ Costas</button>
+            <button type="button" className="botao" onClick={() => adicionar('frente')}>+ Frente</button>
+            <button type="button" className="botao" onClick={() => adicionar('manga')}>+ Manga</button>
+            <button type="button" className="botao" onClick={() => adicionar('branco')}>+ Em branco</button>
+          </div>
+        </div>
+      </section>
+
+      <Fantasias modelo={m} atualizar={atualizar} />
+    </div>
+  );
+}
+
+/** O modelo de origem de uma adaptação, se estiver na conta. */
+function useOriginal(m: ModeloReceita): ModeloReceita | undefined {
+  const [o, setO] = useState<ModeloReceita>();
+  const id = m.derivadoDe?.modeloId;
+  useEffect(() => {
+    if (!id) return;
+    repositorio.obter(id).then(setO, () => setO(undefined));
+  }, [id]);
+  return o;
+}
+
+function Fantasias({ modelo: m, atualizar }: { modelo: ModeloReceita; atualizar: Atualizar }) {
+  const lista = m.fantasias ?? [];
+  const set = (id: string, p: Partial<Fantasia>) =>
+    atualizar((x) => ({ ...x, fantasias: x.fantasias?.map((f) => (f.id === id ? { ...f, ...p } : f)) }));
+  const emUso = (id: string) => (m.pecas ?? []).some((p) => p.zonas.some((z) => z.ponto === id) || p.blocos.some((b) => 'ponto' in b && b.ponto === id));
+  return (
+    <section className="cartao">
+      <h2>Pontos fantasia</h2>
+      <p className="descricao">Aparecem na grade como símbolo e cor. Selecione uma área da grade de uma peça para aplicar.</p>
+      <ul className="lista-fantasias">
+        {lista.map((f) => (
+          <li key={f.id} className="fantasia">
+            <div className="fantasia__linha">
+              <label className="fantasia__simbolo" style={{ background: f.cor }}>
+                <span className="sr-only">Cor de {f.nome}</span>
+                <input type="color" value={f.cor} onChange={(e) => set(f.id, { cor: e.target.value })} />
+                <span aria-hidden="true">{f.simbolo}</span>
+              </label>
+              <label className="campo fantasia__nome">
+                <span className="sr-only">Nome do ponto fantasia</span>
+                <input type="text" value={f.nome} onChange={(e) => set(f.id, { nome: e.target.value })}
+                  onBlur={(e) => { if (!e.target.value.trim()) set(f.id, { nome: 'Ponto fantasia' }); }} />
+              </label>
+              <label className="campo fantasia__sigla">
+                <span className="sr-only">Símbolo na grade</span>
+                <input type="text" maxLength={2} value={f.simbolo} aria-label={`Símbolo de ${f.nome}`}
+                  onChange={(e) => set(f.id, { simbolo: e.target.value })} />
+              </label>
+            </div>
+            <div className="grade-2">
+              <CampoNumero rotulo="Múltiplo (opcional)" unidade="pts" inteiro min={1} valor={f.multiploPontos}
+                onChange={(multiploPontos) => set(f.id, { multiploPontos })} dica="Avisa se a zona não fechar." />
+              <label className="campo">
+                <span className="campo__rotulo">Como fazer</span>
+                <input type="text" value={f.legenda ?? ''} placeholder="Ex.: trança de 6 pts a cada 8 carr"
+                  onChange={(e) => set(f.id, { legenda: e.target.value || undefined })} />
+              </label>
+            </div>
+            <button type="button" className="link botao--perigo" onClick={() => {
+              if (emUso(f.id) && !confirm(`“${f.nome}” está na grade. Excluir também as áreas com esse ponto?`)) return;
+              atualizar((x) => ({
+                ...x,
+                fantasias: x.fantasias?.filter((y) => y.id !== f.id),
+                pecas: x.pecas?.map((p) => ({ ...p, zonas: p.zonas.filter((z) => z.ponto !== f.id),
+                  blocos: p.blocos.map((b) => ('ponto' in b && b.ponto === f.id ? { ...b, ponto: x.tecnica === 'trico' ? 'meia' : 'pb' } : b)) })),
+              }));
+            }}>Excluir ponto</button>
+          </li>
+        ))}
+      </ul>
+      <button type="button" className="botao" onClick={() => atualizar((x) => {
+        const n = (x.fantasias ?? []).length;
+        const letra = String.fromCharCode(65 + (n % 26));
+        const f: Fantasia = { id: novoId(), nome: `Fantasia ${letra}`, simbolo: ['X', 'O', '/', '\\', '*', '+'][n % 6], cor: CORES[n % CORES.length] };
+        return { ...x, fantasias: [...(x.fantasias ?? []), f] };
+      })}>+ Novo ponto fantasia</button>
+    </section>
+  );
+}

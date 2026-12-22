@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import { nuvemConfigurada } from '../../config.ts';
 import { derivar } from '../derivados.ts';
 import { useEstadoSync } from '../sessao.ts';
@@ -7,16 +7,28 @@ import { useModelo } from '../useModelo.ts';
 import { Molde } from './Molde.tsx';
 import { Resumo } from './Resumo.tsx';
 import { Setup } from './Setup.tsx';
+import { Pecas } from './Pecas.tsx';
+import { PecaEditor } from './PecaEditor.tsx';
+import { Esquema } from './Esquema.tsx';
+import { Tricotar } from './Tricotar.tsx';
 
-const PASSOS: { id: Passo; texto: string }[] = [
+const PASSOS_MOLDE: { id: Passo; texto: string }[] = [
   { id: 'setup', texto: 'Setup' },
   { id: 'molde', texto: 'Molde' },
   { id: 'resumo', texto: 'Resumo' },
 ];
+const PASSOS_LIVRE: { id: Passo; texto: string }[] = [
+  { id: 'setup', texto: 'Setup' },
+  { id: 'pecas', texto: 'Peças' },
+  { id: 'esquema', texto: 'Esquema' },
+  { id: 'tricotar', texto: 'Tricotar' },
+  { id: 'resumo', texto: 'Resumo' },
+];
 const ESTADO = { carregando: 'Carregando…', salvo: 'Salvo', salvando: 'Salvando…', erro: 'Erro ao salvar', nao_encontrado: '' };
 
-export function ModeloLayout({ id, passo, avisar }: { id: string; passo: Passo; avisar: (t: string) => void }) {
-  const { modelo, estado, atualizar } = useModelo(id);
+export function ModeloLayout({ id, passo, pecaId, avisar }: { id: string; passo: Passo; pecaId?: string; avisar: (t: string) => void }) {
+  const ed = useModelo(id);
+  const { modelo, estado, atualizar } = ed;
   const d = useMemo(() => (modelo ? derivar(modelo) : undefined), [modelo]);
   const sync = useEstadoSync();
   // Com a nuvem ligada, "Salvo" diz onde: na conta ou só no aparelho (sem conexão).
@@ -36,7 +48,11 @@ export function ModeloLayout({ id, passo, avisar }: { id: string; passo: Passo; 
   }
   if (!modelo || !d) return <main className="pagina"><p>Carregando…</p></main>;
 
-  const i = PASSOS.findIndex((p) => p.id === passo);
+  const livre = modelo.molde.tipo === 'livre';
+  const PASSOS = livre ? PASSOS_LIVRE : PASSOS_MOLDE;
+  const i = Math.max(0, PASSOS.findIndex((p) => p.id === passo));
+  const atual = PASSOS[i].id;
+  const editandoPeca = atual === 'pecas' && pecaId;
   return (
     <>
       <header className="barra-topo">
@@ -47,27 +63,31 @@ export function ModeloLayout({ id, passo, avisar }: { id: string; passo: Passo; 
             onBlur={(e) => { if (!e.target.value.trim()) atualizar((m) => ({ ...m, nome: 'Modelo sem nome' })); }} />
           <span className={`estado-salvo estado-salvo--${estado}`} aria-live="polite">{textoEstado}</span>
         </div>
-        <nav className="passos" aria-label="Etapas">
+        <nav className="passos" aria-label="Etapas" style={{ '--n': PASSOS.length } as CSSProperties}>
           {PASSOS.map((p, n) => (
-            <a key={p.id} href={`#/modelo/${id}/${p.id}`} className={`passo${p.id === passo ? ' is-ativo' : ''}`}
-              aria-current={p.id === passo ? 'step' : undefined}>
+            <a key={p.id} href={`#/modelo/${id}/${p.id}`} className={`passo${p.id === atual ? ' is-ativo' : ''}`}
+              aria-current={p.id === atual ? 'step' : undefined}>
               <span className="passo__n">{n + 1}</span>{p.texto}
             </a>
           ))}
         </nav>
       </header>
-      <main className="pagina pagina--com-barra">
-        {passo === 'setup' && <Setup modelo={modelo} d={d} atualizar={atualizar} />}
-        {passo === 'molde' && <Molde modelo={modelo} d={d} atualizar={atualizar} />}
-        {passo === 'resumo' && <Resumo modelo={modelo} d={d} avisar={avisar} />}
-        <nav className="rodape-passos">
+      <main className={`pagina pagina--com-barra${editandoPeca || atual === 'esquema' ? ' pagina--larga' : ''}`}>
+        {atual === 'setup' && <Setup modelo={modelo} d={d} atualizar={atualizar} />}
+        {atual === 'molde' && <Molde modelo={modelo} d={d} atualizar={atualizar} />}
+        {atual === 'resumo' && <Resumo modelo={modelo} d={d} avisar={avisar} />}
+        {atual === 'pecas' && !pecaId && <Pecas modelo={modelo} atualizar={atualizar} avisar={avisar} />}
+        {editandoPeca && <PecaEditor modelo={modelo} pecaId={pecaId} ed={ed} avisar={avisar} />}
+        {atual === 'esquema' && <Esquema modelo={modelo} />}
+        {atual === 'tricotar' && <Tricotar modelo={modelo} />}
+        {!editandoPeca && <nav className="rodape-passos">
           {i > 0 ? <button type="button" className="botao" onClick={() => irPara({ tela: 'modelo', id, passo: PASSOS[i - 1].id })}>‹ {PASSOS[i - 1].texto}</button> : <span />}
           {i < PASSOS.length - 1 && (
             <button type="button" className="botao botao--primario" onClick={() => irPara({ tela: 'modelo', id, passo: PASSOS[i + 1].id })}>
               {PASSOS[i + 1].texto} ›
             </button>
           )}
-        </nav>
+        </nav>}
       </main>
     </>
   );

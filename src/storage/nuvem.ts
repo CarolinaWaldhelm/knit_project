@@ -4,6 +4,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { nuvemConfigurada, SUPABASE_KEY, SUPABASE_URL } from '../config.ts';
 import type { Pendencia, Remota } from './mesclagem.ts';
+import type { RegistroProgresso } from './progresso.ts';
 import { migrar } from './repositorio.ts';
 
 export const supabase: SupabaseClient | undefined = nuvemConfigurada
@@ -69,4 +70,31 @@ export async function enviar(p: Pendencia): Promise<boolean> {
   });
   if (error) throw error;
   return data === true;
+}
+
+// ---------------------------------------------------------------------------
+// Progresso do acompanhamento (tabela trico_progresso)
+// ---------------------------------------------------------------------------
+
+interface LinhaProgresso { modelo_id: string; peca_id: string; carreira: number; atualizado_em: string }
+
+export async function baixarProgresso(): Promise<RegistroProgresso[]> {
+  const { data, error } = await cliente().from('trico_progresso').select('modelo_id, peca_id, carreira, atualizado_em');
+  if (error) throw error;
+  return (data as LinhaProgresso[]).map((l) => ({ modeloId: l.modelo_id, pecaId: l.peca_id, carreira: l.carreira, atualizadoEm: l.atualizado_em }));
+}
+
+export async function enviarProgresso(r: RegistroProgresso): Promise<boolean> {
+  const { data, error } = await cliente().rpc('trico_progresso_salvar', {
+    p_modelo_id: r.modeloId, p_peca_id: r.pecaId, p_carreira: r.carreira, p_atualizado_em: r.atualizadoEm,
+  });
+  if (error) throw error;
+  return data === true;
+}
+
+/** A tabela ainda não foi criada no projeto (schema.sql antigo). */
+export function faltaTabela(e: unknown): boolean {
+  const m = typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e);
+  const code = typeof e === 'object' && e && 'code' in e ? String((e as { code: unknown }).code) : '';
+  return code === '42P01' || code === 'PGRST205' || code === 'PGRST202' || /does not exist|could not find/i.test(m);
 }

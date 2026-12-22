@@ -93,3 +93,62 @@ end $$;
 
 revoke execute on function public.trico_salvar(uuid, jsonb, timestamptz, boolean) from public, anon;
 grant execute on function public.trico_salvar(uuid, jsonb, timestamptz, boolean) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Progresso do acompanhamento (v1.1): a carreira atual de cada peça.
+-- Fica fora do documento do modelo para não disputar com as edições dele.
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.trico_progresso (
+  user_id       uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  modelo_id     uuid not null,
+  peca_id       text not null check (length(peca_id) <= 100),
+  carreira      integer not null check (carreira >= 0),
+  atualizado_em timestamptz not null,
+  primary key (user_id, modelo_id, peca_id)
+);
+
+alter table public.trico_progresso enable row level security;
+
+drop policy if exists "ler o meu progresso" on public.trico_progresso;
+create policy "ler o meu progresso" on public.trico_progresso
+  for select to authenticated using ((select auth.uid()) = user_id);
+drop policy if exists "criar o meu progresso" on public.trico_progresso;
+create policy "criar o meu progresso" on public.trico_progresso
+  for insert to authenticated with check ((select auth.uid()) = user_id);
+drop policy if exists "alterar o meu progresso" on public.trico_progresso;
+create policy "alterar o meu progresso" on public.trico_progresso
+  for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+drop policy if exists "apagar o meu progresso" on public.trico_progresso;
+create policy "apagar o meu progresso" on public.trico_progresso
+  for delete to authenticated using ((select auth.uid()) = user_id);
+
+revoke all on public.trico_progresso from anon;
+grant select, insert, update, delete on public.trico_progresso to authenticated;
+
+-- Grava a carreira atual; só aplica se for mais recente que a do servidor.
+create or replace function public.trico_progresso_salvar(
+  p_modelo_id uuid,
+  p_peca_id text,
+  p_carreira integer,
+  p_atualizado_em timestamptz
+) returns boolean
+language plpgsql security invoker set search_path = public as $$
+declare
+  linhas integer;
+begin
+  if auth.uid() is null then
+    raise exception 'Faça login para salvar' using errcode = '28000';
+  end if;
+  insert into trico_progresso as p (user_id, modelo_id, peca_id, carreira, atualizado_em)
+  values (auth.uid(), p_modelo_id, p_peca_id, p_carreira, p_atualizado_em)
+  on conflict (user_id, modelo_id, peca_id) do update set
+    carreira      = excluded.carreira,
+    atualizado_em = excluded.atualizado_em
+  where p.atualizado_em < excluded.atualizado_em;
+  get diagnostics linhas = row_count;
+  return linhas > 0;
+end $$;
+
+revoke execute on function public.trico_progresso_salvar(uuid, text, integer, timestamptz) from public, anon;
+grant execute on function public.trico_progresso_salvar(uuid, text, integer, timestamptz) to authenticated;
