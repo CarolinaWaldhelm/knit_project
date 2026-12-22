@@ -20,19 +20,25 @@ const VISTAS_PLANO: VistaPeca[] = ['frente', 'costas', 'manga', 'outra'];
 const VISTAS_REDONDO: VistaPeca[] = ['corpo', 'manga', 'outra'];
 
 /** Campo de posições ("2, 9"): guarda o texto enquanto a pessoa digita. */
-function CampoPosicoes({ rotulo, valor, onChange, dica }: { rotulo: string; valor?: number[]; onChange: (v?: number[]) => void; dica?: string }) {
+function CampoPosicoes({ rotulo, valor, onChange }: { rotulo: string; valor?: number[]; onChange: (v?: number[]) => void }) {
   const [texto, setTexto] = useState((valor ?? []).join(', '));
   useEffect(() => {
     if (lerPosicoes(texto).join(',') !== (valor ?? []).join(',')) setTexto((valor ?? []).join(', '));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [valor]);
   return (
-    <label className="campo">
-      <span className="campo__rotulo">{rotulo}</span>
-      <input type="text" inputMode="numeric" value={texto} placeholder="ex.: 2, 9"
-        onChange={(e) => { setTexto(e.target.value); const v = lerPosicoes(e.target.value); onChange(v.length ? v : undefined); }} />
-      {dica && <span className="campo__dica">{dica}</span>}
-    </label>
+    <input type="text" inputMode="numeric" aria-label={rotulo} value={texto} placeholder="—"
+      onChange={(e) => { setTexto(e.target.value); const v = lerPosicoes(e.target.value); onChange(v.length ? v : undefined); }} />
+  );
+}
+
+/** Cabeçalho da tabela de carreiras (no celular cada célula leva o próprio rótulo). */
+function CabecalhoCarreiras() {
+  return (
+    <div className="tc__linha tc__cabecalho" aria-hidden="true">
+      <span>Carreiras</span><span>Ponto</span><span>Pontos</span><span>Quantas</span>
+      <span>Diminuir nos pontos</span><span>Aumentar depois dos pontos</span><span>Termina com</span><span>Altura</span><span />
+    </div>
   );
 }
 
@@ -44,53 +50,52 @@ function GrupoEditor({ g, gc, fimAnterior, c, opcoes, ladoUnico, onChange, onMov
 }) {
   const gauge = c.gauge;
   const f = fatorDeitada(c);
-  const cm = (pts: number) => (gauge ? `${fmt((pts / gauge.ptsPorCm))} cm${f < 1 ? ' de volta' : ''}` : '');
+  const cm = (pts: number) => (gauge ? `${fmt(pts / gauge.ptsPorCm)} cm` : '');
   const titulo = !gc ? 'Carreira' : gc.de === gc.ate ? `Carreira ${gc.de}` : `Carreiras ${gc.de}–${gc.ate}`;
+  const faixa = !gc ? '—' : gc.de === gc.ate ? `${gc.de}` : `${gc.de}–${gc.ate}`;
   const difere = fimAnterior !== undefined && fimAnterior !== g.pontos;
   return (
-    <li className="bloco">
-      <div className="bloco__topo">
-        <strong>{titulo}</strong>
-        {ladoUnico && <span className="bloco__faixa">{ladoUnico}</span>}
-        <span className="bloco__acoes">
-          <button type="button" className="link" onClick={onVer}>Ver na grade</button>
+    <li className={`tc__grupo${difere ? ' tc__grupo--difere' : ''}`}>
+      <div className="tc__linha">
+        <span className="tc__faixa">
+          <button type="button" className="link" onClick={onVer} title="Ver na grade">{faixa}</button>
+          {fimAnterior === undefined ? <small>montagem</small> : ladoUnico ? <small>{ladoUnico}</small> : null}
+        </span>
+        <span className="tc__cel tc__ponto" data-rot="Ponto">
+          <select className="campo__select" aria-label={`Ponto, ${titulo}`} value={g.ponto} onChange={(e) => onChange({ ...g, ponto: e.target.value })}>
+            {opcoes.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
+            {!opcoes.some((o) => o.id === g.ponto) && <option value={g.ponto}>{g.ponto}</option>}
+          </select>
+        </span>
+        <span className="tc__cel" data-rot="Pontos">
+          <CampoNumero rotulo={`Pontos, ${titulo}`} ocultarRotulo inteiro min={1} valor={g.pontos} onChange={(v) => v && onChange({ ...g, pontos: v })} />
+        </span>
+        <span className="tc__cel" data-rot="Carreiras">
+          <CampoNumero rotulo={`Quantas carreiras, ${titulo}`} ocultarRotulo inteiro min={1} valor={g.vezes} onChange={(v) => v && onChange({ ...g, vezes: v })} />
+        </span>
+        <span className="tc__cel" data-rot="Diminuir">
+          <CampoPosicoes rotulo={`Diminuir nos pontos, ${titulo}`} valor={g.diminuir} onChange={(diminuir) => onChange({ ...g, diminuir })} />
+        </span>
+        <span className="tc__cel" data-rot="Aumentar">
+          <CampoPosicoes rotulo={`Aumentar depois dos pontos, ${titulo}`} valor={g.aumentar} onChange={(aumentar) => onChange({ ...g, aumentar })} />
+        </span>
+        <span className="tc__cel tc__res" data-rot="Termina com">
+          {gc ? <><strong>{gc.pontosFim} pts</strong>{gauge && <small>{cm(gc.pontosFim)}{f < 1 ? ' de volta' : ''}</small>}</> : '—'}
+        </span>
+        <span className="tc__cel tc__res" data-rot="Altura">
+          {gauge ? <><strong>{fmt(gc?.alturaAcumCm ?? 0)} cm</strong><small>+{fmt(g.vezes / gauge.carrPorCm)} cm</small></> : '—'}
+        </span>
+        <span className="tc__acoes">
           <button type="button" className="icone" aria-label={`Subir ${titulo}`} disabled={!podeSubir} onClick={() => onMover(-1)}>↑</button>
           <button type="button" className="icone" aria-label={`Descer ${titulo}`} disabled={!podeDescer} onClick={() => onMover(1)}>↓</button>
           <button type="button" className="icone" aria-label={`Duplicar ${titulo}`} title="Duplicar" onClick={onDuplicar}>⧉</button>
           <button type="button" className="icone icone--perigo" aria-label={`Remover ${titulo}`} onClick={onRemover}>✕</button>
         </span>
       </div>
-      <div className="grupo-campos">
-        <CampoNumero rotulo={fimAnterior === undefined ? 'Pontos (montagem)' : 'Pontos'} inteiro min={1} valor={g.pontos}
-          onChange={(v) => v && onChange({ ...g, pontos: v })} dica={cm(g.pontos) ? `= ${cm(g.pontos)}` : undefined} />
-        <label className="campo">
-          <span className="campo__rotulo">Ponto</span>
-          <select className="campo__select" value={g.ponto} onChange={(e) => onChange({ ...g, ponto: e.target.value })}>
-            {opcoes.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
-            {!opcoes.some((o) => o.id === g.ponto) && <option value={g.ponto}>{g.ponto}</option>}
-          </select>
-        </label>
-        <CampoNumero rotulo="Quantas carreiras" inteiro min={1} valor={g.vezes} onChange={(v) => v && onChange({ ...g, vezes: v })}
-          dica={gauge ? `= ${fmt(g.vezes / gauge.carrPorCm)} cm de altura` : undefined} />
-      </div>
       {difere && (
-        <p className="aviso aviso--atencao">
+        <p className="tc__aviso">
           A carreira anterior termina com {fimAnterior} pts.
           <button type="button" className="link" onClick={() => onChange({ ...g, pontos: fimAnterior! })}>Usar {fimAnterior}</button>
-        </p>
-      )}
-      <div className="grade-2">
-        <CampoPosicoes rotulo="Diminuir nos pontos" valor={g.diminuir} onChange={(diminuir) => onChange({ ...g, diminuir })} />
-        <CampoPosicoes rotulo="Aumentar depois dos pontos" valor={g.aumentar} onChange={(aumentar) => onChange({ ...g, aumentar })} />
-      </div>
-      <p className="campo__dica">Contando do começo da carreira. Diminuir no ponto 2 = tricotar o 2º e o 3º juntos.</p>
-      {(g.diminuir?.length || g.aumentar?.length) && g.vezes > 1 ? (
-        <p className="campo__dica">Repetem em cada uma das {g.vezes} carreiras; as posições da segunda metade acompanham o fim da carreira (a penúltima continua penúltima).</p>
-      ) : null}
-      {gc && (
-        <p className="bloco__resultado">
-          Termina com {gc.pontosFim} pts{gauge ? ` (${cm(gc.pontosFim)})` : ''}
-          {gc.alturaAcumCm !== undefined && ` · altura até aqui: ${fmt(gc.alturaAcumCm)} cm`}
         </p>
       )}
     </li>
@@ -164,7 +169,7 @@ export function PecaEditor({ modelo: m, pecaId, ed, avisar }: { modelo: ModeloRe
     );
   }
 
-  const larguraTela = typeof window === 'undefined' ? 700 : window.innerWidth >= 1000 ? window.innerWidth - 480 : window.innerWidth - 40;
+  const larguraTela = typeof window === 'undefined' ? 700 : Math.min(window.innerWidth, 1240) - 40;
   const T = tam ?? Math.max(4, Math.min(20, Math.floor((larguraTela - 60) / Math.max(1, c.colunas))));
   const g = c.gauge;
   const f = fatorDeitada(c);
@@ -259,7 +264,7 @@ export function PecaEditor({ modelo: m, pecaId, ed, avisar }: { modelo: ModeloRe
           </span>
         </div>
 
-        <section className="cartao">
+        <section className="cartao peca-config">
           <label className="campo">
             <span className="campo__rotulo">Nome da peça</span>
             <input type="text" value={peca.nome} onChange={(e) => setPeca((p) => ({ ...p, nome: e.target.value }))}
@@ -268,28 +273,29 @@ export function PecaEditor({ modelo: m, pecaId, ed, avisar }: { modelo: ModeloRe
           <Escolha rotulo="Como é feita" estilo="segmentado" valor={peca.emRedondo ? 'redondo' : 'plano'}
             opcoes={[{ valor: 'plano', texto: 'No plano (vai e volta)' }, { valor: 'redondo', texto: 'Em redondo (circular)' }]}
             onChange={(v) => trocarModo(v === 'redondo')} />
-          <p className="descricao">
-            {peca.emRedondo
-              ? 'Em redondo a peça é um tubo: no corpo, frente e costas saem juntas, e os pontos são a volta inteira.'
-              : 'No plano você vai e volta, mesmo usando agulha circular: frente e costas são peças separadas.'}
-          </p>
           <Escolha rotulo="Que parte é" valor={peca.vista}
             opcoes={(peca.emRedondo ? VISTAS_REDONDO : VISTAS_PLANO).map((v) => ({ valor: v, texto: NOME_VISTA[v] }))}
             onChange={(vista) => setPeca((p) => ({ ...p, vista }))} />
           <Escolha rotulo="Direção" estilo="segmentado" valor={peca.direcao}
             opcoes={[{ valor: 'baixo_para_cima', texto: 'De baixo para cima' }, { valor: 'cima_para_baixo', texto: 'De cima para baixo' }]}
             onChange={(direcao) => setPeca((p) => ({ ...p, direcao }))} />
-          {g && <p className="descricao">Amostra: {fmt(g.pts10)} pts e {fmt(g.carr10)} carr em 10 cm.</p>}
+          <p className="descricao peca-config__nota">
+            {peca.emRedondo
+              ? 'Em redondo a peça é um tubo: no corpo, frente e costas saem juntas, e os pontos são a volta inteira.'
+              : 'No plano você vai e volta, mesmo usando agulha circular: frente e costas são peças separadas.'}
+            {g && ` Amostra: ${fmt(g.pts10)} pts e ${fmt(g.carr10)} carr em 10 cm.`}
+          </p>
         </section>
 
         <section className="cartao">
           <h2>Carreiras</h2>
           <p className="descricao">
-            Uma linha para cada tipo de carreira: quantos pontos ela tem, em que ponto, e quantas vezes se repete.
-            A primeira linha é a montagem. Diminuições e aumentos são marcados pela posição do ponto, contando do começo da carreira
-            {peca.emRedondo ? '.' : ' (no lado direito, o começo fica à direita da grade).'}
+            Uma linha para cada tipo de carreira. A primeira é a montagem. Diminuir/aumentar: posições dos pontos contando do começo da
+            carreira (ex.: 2, 9; diminuir no 2 = 2º e 3º juntos){peca.emRedondo ? '' : '; no lado direito o começo fica à direita da grade'}.
+            Repetidas, as posições da segunda metade acompanham o fim da carreira. Toque no número da carreira para vê-la na grade.
           </p>
-          <ol className="blocos">
+          <CabecalhoCarreiras />
+          <ol className="tc">
             {peca.carreiras.map((gr, i) => {
               const gc = c.grupos.find((x) => x.grupoId === gr.id);
               const lado = gc && gc.de === gc.ate && !peca.emRedondo ? (c.linhas[gc.de - 1]?.lado === 'avesso' ? 'avesso' : 'lado direito') : undefined;
@@ -311,7 +317,7 @@ export function PecaEditor({ modelo: m, pecaId, ed, avisar }: { modelo: ModeloRe
           </ol>
           <div className="linha-botoes">
             <button type="button" className="botao" onClick={() => adicionar('reta')}>+ Carreira</button>
-            {peca.carreiras.length > 0 && <button type="button" className="botao" onClick={() => adicionar('bordas')}>+ Carreira com diminuição nas bordas</button>}
+            {peca.carreiras.length > 0 && <button type="button" className="botao" onClick={() => adicionar('bordas')}>+ Com diminuição nas bordas</button>}
           </div>
           {c.linhas.length > 0 && (
             <div className="total-peca">
