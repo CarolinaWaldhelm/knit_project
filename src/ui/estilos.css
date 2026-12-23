@@ -327,7 +327,9 @@ button, input, textarea { font: inherit; color: inherit; }
 .contorno__total text, .contorno__forte { fill: var(--texto); }
 .contorno__forte { font-weight: 700; }
 .contorno__nivel line { stroke: var(--suave); stroke-width: 1; stroke-dasharray: 3 3; }
-.contorno__diag { fill: var(--info); }
+.contorno__diag text { fill: var(--info); }
+.contorno__recuo line { stroke: var(--info); stroke-width: 1; }
+.contorno__recuo .contorno__chamada { stroke-dasharray: 2 3; opacity: .7; }
 .medidas-peca { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 2px; font-size: .9rem; }
 .vista-esquema__nome { font-size: 12px; font-weight: 650; fill: var(--texto); }
 

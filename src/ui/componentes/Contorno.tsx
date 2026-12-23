@@ -26,7 +26,7 @@ export function Contorno({ modelo: m, c, escala, cotas = true, x = 0, y = 0 }: {
   const larguraFinal = ultima ? (ultima.depois / g.ptsPorCm) * f : larguraMontagem;
   const larguraTotal = (c.colunas / g.ptsPorCm) * f;
   // Em redondo o desenho é o tubo deitado: mostra a largura deitada e a volta inteira.
-  const rot = (w: number) => (f < 1 ? `${fmt(w)} cm · volta de ${fmt(w / f)} cm` : `${fmt(w)} cm`);
+  const rot = (w: number) => (f < 1 ? `${fmt(w)} cm · volta de ${fmt(w / f)} cm` : `${fmt(w)} cm`) + ` · ${Math.round((w / f) * g.ptsPorCm)} pts`;
   return (
     <g className="contorno">
       <clipPath id={idClip}><path d={d} /></clipPath>
@@ -46,7 +46,7 @@ export function Contorno({ modelo: m, c, escala, cotas = true, x = 0, y = 0 }: {
           </text>
         </g>
       )}
-      {cotas && <Cotas md={medidasContorno(c)} H={H} sx={sx} sy={sy} larguraTotal={larguraTotal} />}
+      {cotas && <Cotas md={medidasContorno(c)} H={H} sx={sx} sy={sy} larguraTotal={larguraTotal} pts1cm={g.ptsPorCm / f} />}
     </g>
   );
 }
@@ -58,8 +58,10 @@ export function margensCotas(md?: MedidasContorno): { esq: number; dir: number }
 }
 
 /** Cotas: altura de cada trecho das laterais, altura total, larguras onde a forma muda e quanto cada diagonal entra. */
-function Cotas({ md, H, sx, sy, larguraTotal }: {
+function Cotas({ md, H, sx, sy, larguraTotal, pts1cm }: {
   md?: MedidasContorno; H: number; sx: (cm: number) => number; sy: (cm: number) => number; larguraTotal: number;
+  /** Pontos por cm do desenho (já considerando peça deitada); sem: não mostra pontos. */
+  pts1cm?: number;
 }) {
   if (!md) return null;
   const tick = 4;
@@ -95,25 +97,58 @@ function Cotas({ md, H, sx, sy, larguraTotal }: {
     if (Math.abs(n.largura - ultima) > 0.5) internos.push(n);
     ultima = n.largura;
   }
-  const segs = (pts: typeof md.esquerda) => pts.slice(1).map((p, i) => ({ a: pts[i], p, dx: Math.abs(p.x - pts[i].x) }))
-    .filter((q) => q.dx >= 0.3 && q.p.y - q.a.y >= 0.05);
-  // Diagonais iguais dos dois lados, na mesma altura: um rótulo só, no meio.
-  const pares = segs(md.esquerda).filter((e) => segs(md.direita).some((d) =>
-    Math.abs(d.dx - e.dx) < 0.15 && Math.abs(d.a.y - e.a.y) < 0.6 && Math.abs(d.p.y - e.p.y) < 0.6));
-  const emPar = (q: { a: { y: number }; dx: number }) => pares.some((e) => Math.abs(e.a.y - q.a.y) < 0.6 && Math.abs(e.dx - q.dx) < 0.15);
+  // Cada diagonal: comprimento ao longo da borda (por fora) e quanto ela entra, numa cota horizontal
+  // na altura da ponta mais estreita, da quina até a largura maior.
+  const cx = sx(larguraTotal / 2);
+  const cy = sy(H / 2);
   const diagonais = (lado: 'esq' | 'dir') => {
     const pts = lado === 'esq' ? md.esquerda : md.direita;
     return pts.slice(1).map((p, i) => {
       const a = pts[i];
       const dx = Math.abs(p.x - a.x);
-      if (dx < 0.3 || p.y - a.y < 0.05 || emPar({ a, dx })) return null;
-      const my = (a.y + p.y) / 2;
-      // Do lado de dentro da peça, onde há espaço.
+      const dy = p.y - a.y;
+      if (dx < 0.3 || dy < 0.05) return null;
+      const [x1, y1, x2, y2] = [sx(a.x), sy(a.y), sx(p.x), sy(p.y)];
+      let ang = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
+      if (ang > 90) ang -= 180;
+      if (ang < -90) ang += 180;
+      const len = Math.hypot(x2 - x1, y2 - y1);
+      // Normal apontando para fora da peça (para longe do centro).
+      let nx = -(y2 - y1) / len; let ny = (x2 - x1) / len;
+      if (nx * ((x1 + x2) / 2 - cx) + ny * ((y1 + y2) / 2 - cy) < 0) { nx = -nx; ny = -ny; }
+      // Ponta estreita: a que está mais para dentro.
+      const estreitaEmCima = lado === 'esq' ? p.x > a.x : p.x < a.x;
+      const [n, w] = estreitaEmCima ? [p, a] : [a, p];
+      const yN = sy(n.y);
+      const cm = `${fmt(dx)} cm`;
+      const pt = pts1cm ? `${Math.round(dx * pts1cm)} pts` : '';
+      // Cabe numa linha? Senão, os pontos vão do outro lado da linha da cota e o comprimento da diagonal vai para dentro.
+      const cabe = !pt || (cm.length + pt.length + 3) * 6 < Math.abs(sx(w.x) - sx(n.x));
+      const off = cabe ? 11 : -11;
+      const mx = (x1 + x2) / 2 + nx * off; const my = (y1 + y2) / 2 + ny * off;
       return (
-        <text key={`${lado}${i}`} className="contorno__diag" x={lado === 'esq' ? sx(Math.max(a.x, p.x)) + 4 : sx(Math.min(a.x, p.x)) - 4}
-          y={sy(my)} textAnchor={lado === 'esq' ? 'start' : 'end'} dominantBaseline="middle">
-          ↔ {fmt(dx)} cm
-        </text>
+        <g key={`${lado}${i}`} className="contorno__diag">
+          <text x={mx} y={my} textAnchor="middle" dominantBaseline="middle" transform={`rotate(${ang} ${mx} ${my})`}>
+            {fmt(Math.hypot(dx, dy))} cm
+          </text>
+          <g className="contorno__recuo">
+            <line x1={sx(n.x)} x2={sx(w.x)} y1={yN} y2={yN} />
+            <line x1={sx(w.x)} x2={sx(w.x)} y1={sy(w.y)} y2={yN} className="contorno__chamada" />
+            <line x1={sx(n.x)} x2={sx(n.x)} y1={yN - 3} y2={yN + 3} />
+            <line x1={sx(w.x)} x2={sx(w.x)} y1={yN - 3} y2={yN + 3} />
+            {(() => {
+              const tx = (sx(n.x) + sx(w.x)) / 2;
+              const fora = estreitaEmCima ? -4 : 4; const base = estreitaEmCima ? 'auto' : 'hanging';
+              if (cabe || !pt) return <text x={tx} y={yN + fora} textAnchor="middle" dominantBaseline={base}>{pt ? `${cm} · ${pt}` : cm}</text>;
+              return (
+                <>
+                  <text x={tx} y={yN + fora} textAnchor="middle" dominantBaseline={base}>{cm}</text>
+                  <text x={tx} y={yN - fora} textAnchor="middle" dominantBaseline={estreitaEmCima ? 'hanging' : 'auto'}>{pt}</text>
+                </>
+              );
+            })()}
+          </g>
+        </g>
       );
     });
   };
@@ -134,11 +169,6 @@ function Cotas({ md, H, sx, sy, larguraTotal }: {
           <line x1={sx(n.xe)} x2={sx(n.xd)} y1={sy(n.y)} y2={sy(n.y)} />
           <text x={(sx(n.xe) + sx(n.xd)) / 2} y={sy(n.y) - 4} textAnchor="middle">{fmt(n.largura)} cm</text>
         </g>
-      ))}
-      {pares.map((e, i) => (
-        <text key={`par${i}`} className="contorno__diag" x={sx(larguraTotal / 2)} y={sy((e.a.y + e.p.y) / 2)} textAnchor="middle" dominantBaseline="middle">
-          ↔ {fmt(e.dx)} cm de cada lado
-        </text>
       ))}
       {diagonais('esq')}
       {diagonais('dir')}

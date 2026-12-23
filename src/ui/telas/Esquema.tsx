@@ -13,7 +13,7 @@ const GRUPOS: { vista: VistaPeca; titulo: string }[] = [
   { vista: 'outra', titulo: 'Outras peças' },
 ];
 const FOLGA_CM = 6;
-const TOPO = 22;
+const TOPO = 36;
 const BASE = 22;
 
 /** As medidas do desenho por extenso. */
