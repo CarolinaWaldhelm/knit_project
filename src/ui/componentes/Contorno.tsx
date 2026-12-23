@@ -1,5 +1,5 @@
-import { useId } from 'react';
-import { contorno, fatorDeitada, medidasContorno, zonaAtual, type MedidasContorno, type PecaCompilada } from '../../core/livre.ts';
+import { useId, useMemo } from 'react';
+import { celula, contorno, fatorDeitada, medidasContorno, type MedidasContorno, type PecaCompilada } from '../../core/livre.ts';
 import { fmt } from '../../core/calculos.ts';
 import type { ModeloReceita } from '../../core/modelo.ts';
 
@@ -11,6 +11,7 @@ export function Contorno({ modelo: m, c, escala, cotas = true, x = 0, y = 0 }: {
   modelo: ModeloReceita; c: PecaCompilada; escala: number; cotas?: boolean; x?: number; y?: number;
 }) {
   const idClip = `clip-${useId().replace(/[^a-z0-9]/gi, '')}`;
+  const textura = useMemo(() => desenharPontos(m, c), [m, c]);
   const g = c.gauge;
   const pts = contorno(c);
   if (!g || !pts.length) return null;
@@ -30,20 +31,10 @@ export function Contorno({ modelo: m, c, escala, cotas = true, x = 0, y = 0 }: {
     <g className="contorno">
       <clipPath id={idClip}><path d={d} /></clipPath>
       <path d={d} className="contorno__peca" />
-      <g clipPath={`url(#${idClip})`}>
-        {c.peca.zonas.map((z) => {
-          const pd = z.padrao && m.padroes?.find((q) => q.id === z.padrao!.id);
-          const fz = m.fantasias?.find((q) => q.id === (pd ? pd.celulas.find(Boolean) : z.ponto));
-          const a = zonaAtual(z, c.colunas, c.linhas.length);
-          const y0 = (a.cde - 1) / g.carrPorCm;
-          const y1 = Math.min(a.cate, c.linhas.length) / g.carrPorCm;
-          const [b, t] = sobe ? [y0, y1] : [H - y1, H - y0];
-          return (
-            <rect key={z.id} x={sx((a.de / g.ptsPorCm) * f)} y={sy(t)} width={((a.ate - a.de + 1) / g.ptsPorCm) * f * escala} height={(t - b) * escala}
-              fill={fz?.cor ?? 'var(--fundo)'} opacity={pd ? 0.3 : fz ? 0.75 : 0.9} />
-          );
-        })}
-      </g>
+      {textura && (
+        <image href={textura} x={sx(0)} y={sy(H)} width={larguraTotal * escala} height={H * escala}
+          preserveAspectRatio="none" clipPath={`url(#${idClip})`} className="contorno__textura" />
+      )}
       <path d={d} className="contorno__borda" />
       {cotas && (
         <g className="contorno__cotas">
@@ -166,4 +157,32 @@ export function MiniContorno({ modelo, c, tamanho = 64 }: { modelo: ModeloReceit
       <Contorno modelo={modelo} c={c} escala={e} cotas={false} x={(tamanho - w * e) / 2} y={(tamanho - c.alturaCm * e) / 2} />
     </svg>
   );
+}
+
+/**
+ * Um pixel por ponto: barra e tricô (mais escuro), cores e pontos fantasia
+ * dos padrões. Vira a imagem que preenche o desenho da peça.
+ */
+function desenharPontos(m: ModeloReceita, c: PecaCompilada): string | undefined {
+  const L = c.linhas.length;
+  if (typeof document === 'undefined' || !L || !c.colunas || L * c.colunas > 400_000) return undefined;
+  const cv = document.createElement('canvas');
+  cv.width = c.colunas; cv.height = L;
+  const ctx = cv.getContext('2d');
+  if (!ctx) return undefined;
+  const cores = new Map<string, string>();
+  for (const f of m.fantasias ?? []) cores.set(f.id, f.cor);
+  const sobe = c.peca.direcao === 'baixo_para_cima';
+  let algo = false;
+  c.linhas.forEach((l, i) => {
+    const yy = sobe ? L - 1 - i : i;
+    for (let col = l.esq; col < l.esq + l.depois; col++) {
+      const p = celula(c, l, col);
+      if (!p || p === 'meia' || p === 'pb' || p === 'mpa' || p === 'pa' || p === 'pbx') continue;
+      ctx.fillStyle = cores.get(p) ?? (p === 'trico' ? 'rgba(90, 50, 65, 0.2)' : 'rgba(90, 50, 65, 0.1)');
+      ctx.fillRect(col, yy, 1, 1);
+      algo = true;
+    }
+  });
+  return algo ? cv.toDataURL() : undefined;
 }

@@ -49,6 +49,9 @@ derivadoDe: { modeloId, nome, em }                            ← adaptação
 - **Padrões** (`padroes[]`): motivos desenhados ponto a ponto com as cores/pontos fantasia (`Fantasia.tipo`), repetidos
   numa área da peça (`ZonaPonto.padrao`: espaço entre repetições e alternado). A imagem de referência do editor fica só
   na tela, nunca é salva.
+  O editor exclui/insere colunas e linhas no meio, copia/recorta/cola/espelha um pedaço (`core/padrao.ts`), tem zoom e
+  desfazer (um arrasto = um passo). Padrões de outros projetos podem ser trazidos (cópia, com as cores que usam).
+- **Esquema com textura**: cada peça é desenhada ponto a ponto (barra, tricô, cores do padrão), recortada no contorno.
 - **Progresso** ("estou na carreira 57") vai numa tabela à parte, `trico_progresso`, para não
   disputar com as edições do modelo.
 

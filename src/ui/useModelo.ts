@@ -21,6 +21,7 @@ export function useModelo(id: string) {
   const futuro = useRef<ModeloReceita[]>([]);
   const ultimaEdicao = useRef(0);
   const ultimoCampo = useRef<Element | null>(null);
+  const ultimaChave = useRef<string | undefined>(undefined);
 
   const definir = (m: ModeloReceita | undefined) => { atual.current = m; setModeloEstado(m); };
 
@@ -63,7 +64,8 @@ export function useModelo(id: string) {
     timer.current = window.setTimeout(() => void gravar(), 400);
   }, [gravar]);
 
-  const atualizar = useCallback((f: (m: ModeloReceita) => ModeloReceita) => {
+  /** `juntar`: mudanças com a mesma chave (ex.: um arrasto de pintura) contam como um passo só. */
+  const atualizar = useCallback((f: (m: ModeloReceita) => ModeloReceita, juntar?: string) => {
     const velho = atual.current;
     if (!velho) return;
     const novo = f(velho);
@@ -71,13 +73,15 @@ export function useModelo(id: string) {
     const agora = Date.now();
     const el = typeof document === 'undefined' ? null : document.activeElement;
     const digitando = el instanceof HTMLInputElement && el.type !== 'color' || el instanceof HTMLTextAreaElement;
-    const mesmoPasso = digitando && el === ultimoCampo.current && agora - ultimaEdicao.current < 5000;
+    const mesmoPasso = (digitando && el === ultimoCampo.current && agora - ultimaEdicao.current < 5000)
+      || (!!juntar && juntar === ultimaChave.current);
     if (!mesmoPasso) {
       passado.current = [...passado.current.slice(-49), velho];
       futuro.current = [];
     }
     ultimaEdicao.current = agora;
     ultimoCampo.current = digitando ? el : null;
+    ultimaChave.current = juntar;
     aplicar(novo);
   }, [aplicar]);
 

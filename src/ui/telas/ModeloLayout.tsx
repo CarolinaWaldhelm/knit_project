@@ -80,7 +80,7 @@ export function ModeloLayout({ id, passo, pecaId, avisar }: { id: string; passo:
         {atual === 'resumo' && <Resumo modelo={modelo} d={d} avisar={avisar} />}
         {atual === 'pecas' && !pecaId && <Pecas modelo={modelo} atualizar={atualizar} avisar={avisar} />}
         {editandoPeca && <PecaEditor modelo={modelo} pecaId={pecaId} ed={ed} avisar={avisar} />}
-        {atual === 'padroes' && <Padroes modelo={modelo} atualizar={atualizar} avisar={avisar} />}
+        {atual === 'padroes' && <Padroes modelo={modelo} ed={ed} avisar={avisar} />}
         {atual === 'esquema' && <Esquema modelo={modelo} />}
         {atual === 'tricotar' && <Tricotar modelo={modelo} />}
         {!editandoPeca && <nav className="rodape-passos">
