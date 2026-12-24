@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aparar, apagar, colar, copiar, espelharH, espelharSel, excluirColunas, excluirLinhas, inserirColunas, inserirLinhas, redimensionar } from '../src/core/padrao.ts';
+import { moverSel, aparar, apagar, colar, copiar, espelharH, espelharSel, excluirColunas, excluirLinhas, inserirColunas, inserirLinhas, redimensionar } from '../src/core/padrao.ts';
 
 // 3 × 2:  a b c
 //         d e f
@@ -31,4 +31,13 @@ test('redimensionar com âncora e aparar o fundo', () => {
   assert.equal(txt(redimensionar(B, 5, 2, { x: 'centro', y: 'cima' })), '.abc./.def.');
   assert.equal(txt(redimensionar(B, 2, 2, { x: 'dir', y: 'cima' })), 'bc/ef');
   assert.equal(txt(aparar({ colunas: 4, linhas: 3, celulas: ['', '', '', '', '', 'x', 'y', '', '', '', '', ''] })), 'xy');
+});
+
+test('mover a seleção (limitado às bordas, fundo transparente)', () => {
+  const b = { colunas: 4, linhas: 2, celulas: ['a', 'b', '', 'z', '', '', '', ''] };
+  const r = moverSel(b, { c0: 0, c1: 1, r0: 0, r1: 0 }, 1, 1);
+  assert.equal(txt(r.bloco), '...z/.ab.');
+  assert.deepEqual(r.sel, { c0: 1, c1: 2, r0: 1, r1: 1 });
+  // Não passa da borda: pede 5 para a direita, anda só até encostar.
+  assert.equal(txt(moverSel(b, { c0: 0, c1: 1, r0: 0, r1: 0 }, 5, 0).bloco), '..ab/....');
 });

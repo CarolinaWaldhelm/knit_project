@@ -468,3 +468,6 @@ button, input, textarea { font: inherit; color: inherit; }
 .aplicar-peca__previa { margin: 0; flex: 0 0 auto; display: grid; justify-items: center; gap: 4px; }
 .aplicar-peca__previa svg { background: var(--fundo); border-radius: 8px; }
 a.botao { text-decoration: none; }
+.editor-padrao__grade--selecionar .editor-padrao__cel.is-sel { cursor: move; }
+.editor-padrao__setas { align-items: center; }
+.editor-padrao__setas .botao { min-width: 44px; font-size: 1.1rem; }

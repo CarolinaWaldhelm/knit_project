@@ -4,7 +4,7 @@ import { compilarPeca, gaugeDaPeca, infoPonto } from '../../core/livre.ts';
 import type { Fantasia, ModeloReceita, Padrao, ZonaPonto } from '../../core/modelo.ts';
 import {
   aparar, apagar, colar, copiar, espelharH, espelharSel, espelharV, excluirColunas, excluirLinhas, inserirColunas, inserirLinhas,
-  MAX_PADRAO, normalizar, redimensionar, type Bloco, type Sel,
+  MAX_PADRAO, moverSel, normalizar, redimensionar, type Bloco, type Sel,
 } from '../../core/padrao.ts';
 import { novoId, repositorio } from '../../storage/indexeddb.ts';
 import { CampoNumero } from '../componentes/CampoNumero.tsx';
@@ -373,7 +373,8 @@ function EditorPadrao({ modelo: m, pd, ed, avisar, onApagar, prancheta, setPranc
   const [sel, setSel] = useState<Sel>();
   const [transparente, setTransparente] = useState(true);
   const [ancora, setAncora] = useState<Ancora>({ x: 'centro', y: 'centro' });
-  const arraste = useRef<{ tipo: 'pintar'; valor: string; chave: string; x: number; y: number } | { tipo: 'sel'; x: number; y: number } | null>(null);
+  const arraste = useRef<{ tipo: 'pintar'; valor: string; chave: string; x: number; y: number } | { tipo: 'sel'; x: number; y: number }
+    | { tipo: 'mover'; x: number; y: number; base: Padrao; sel: Sel; chave: string } | null>(null);
   // Imagem de referência: só na tela, nunca salva nem enviada.
   const [img, setImg] = useState<string>();
   const [opacidade, setOpacidade] = useState(0.6);
@@ -410,6 +411,9 @@ function EditorPadrao({ modelo: m, pd, ed, avisar, onApagar, prancheta, setPranc
       const chave = `traco-${Date.now()}`;
       arraste.current = { tipo: 'pintar', valor: v, chave, x, y };
       pintar([i], v, chave);
+    } else if (modo === 'selecionar' && q && dentro(x, y)) {
+      // Tocar dentro da seleção e arrastar: leva o desenho junto.
+      arraste.current = { tipo: 'mover', x, y, base: pd, sel: q, chave: `mover-${Date.now()}` };
     } else if (modo === 'selecionar') {
       arraste.current = { tipo: 'sel', x, y };
       setSel({ c0: x, c1: x, r0: y, r1: y });
@@ -431,8 +435,20 @@ function EditorPadrao({ modelo: m, pd, ed, avisar, onApagar, prancheta, setPranc
       a.x = x; a.y = y;
       pintar(is, a.valor, a.chave);
     }
+    else if (a.tipo === 'mover') {
+      const m2 = moverSel(a.base, a.sel, x - a.x, y - a.y);
+      mudar(() => ({ ...a.base, ...m2.bloco }), a.chave);
+      setSel(m2.sel);
+    }
     else setSel({ c0: a.x, c1: x, r0: a.y, r1: y });
   }
+  /** Setas: move a seleção 1 ponto ou 1 carreira. */
+  const moverUm = (dx: number, dy: number) => {
+    if (!q) return;
+    const m2 = moverSel(pd, q, dx, dy);
+    mudar((b) => ({ ...b, ...m2.bloco }));
+    setSel(m2.sel);
+  };
   const selColunas = (c0: number, c1: number) => { setModo('selecionar'); setSel({ c0, c1, r0: 0, r1: pd.linhas - 1 }); };
   const selLinhas = (r0: number, r1: number) => { setModo('selecionar'); setSel({ c0: 0, c1: pd.colunas - 1, r0, r1 }); };
   const cabecalho = useRef<{ tipo: 'col' | 'lin'; de: number } | null>(null);
@@ -454,6 +470,10 @@ function EditorPadrao({ modelo: m, pd, ed, avisar, onApagar, prancheta, setPranc
       else if (ctrl && e.key.toLowerCase() === 'x' && q) { e.preventDefault(); copiarSel(true); }
       else if (ctrl && e.key.toLowerCase() === 'v' && prancheta) { e.preventDefault(); setModo('colar'); }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && q) { e.preventDefault(); mudar((b) => apagar(b, q)); }
+      else if (q && e.key.startsWith('Arrow')) {
+        e.preventDefault();
+        moverUm(e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0, e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0);
+      }
       else if (e.key === 'Escape') { setSel(undefined); if (modo === 'colar') setModo('selecionar'); }
     };
     addEventListener('keydown', f);
@@ -479,8 +499,8 @@ function EditorPadrao({ modelo: m, pd, ed, avisar, onApagar, prancheta, setPranc
             onBlur={(e) => { if (!e.target.value.trim()) set({ nome: 'Padrão' }); }} />
         </label>
         <span className="linha-botoes">
-          <button type="button" className="botao botao--pequeno" onClick={ed.desfazer} disabled={!ed.podeDesfazer}>↶ Desfazer</button>
-          <button type="button" className="botao botao--pequeno" onClick={ed.refazer} disabled={!ed.podeRefazer}>↷ Refazer</button>
+          <button type="button" className="botao botao--pequeno" onClick={() => { setSel(undefined); ed.desfazer(); }} disabled={!ed.podeDesfazer}>↶ Desfazer</button>
+          <button type="button" className="botao botao--pequeno" onClick={() => { setSel(undefined); ed.refazer(); }} disabled={!ed.podeRefazer}>↷ Refazer</button>
           <button type="button" className="botao botao--pequeno" onClick={() => {
             const novo = { ...pd, id: novoId(), nome: `${pd.nome} (cópia)` };
             atualizar((x) => ({ ...x, padroes: [...(x.padroes ?? []), novo] }));
@@ -531,7 +551,7 @@ function EditorPadrao({ modelo: m, pd, ed, avisar, onApagar, prancheta, setPranc
         )
       )}
       {modo === 'selecionar' && (
-        <p className="descricao">Arraste no desenho para selecionar um pedaço, ou toque no número de uma coluna ou linha (arraste nos números para pegar várias).</p>
+        <p className="descricao">Arraste no desenho para selecionar um pedaço, ou toque no número de uma coluna ou linha (arraste nos números para pegar várias). Depois, toque <strong>dentro da seleção e arraste</strong> para levar o desenho para outro lugar.</p>
       )}
       {modo === 'colar' && prancheta && (
         <div className="editor-padrao__prancheta">
@@ -630,6 +650,13 @@ function EditorPadrao({ modelo: m, pd, ed, avisar, onApagar, prancheta, setPranc
             <button type="button" className="botao botao--pequeno" onClick={() => mudar((b) => espelharSel(b, q, 'v'))}>Espelhar ↕</button>
             <button type="button" className="botao botao--pequeno" onClick={() => mudar((b) => apagar(b, q))}>Apagar o desenho</button>
           </div>
+          <div className="linha-botoes editor-padrao__setas" aria-label="Mover a seleção">
+            <span className="campo__rotulo">Mover:</span>
+            <button type="button" className="botao botao--pequeno" aria-label="Mover para a esquerda" onClick={() => moverUm(-1, 0)}>←</button>
+            <button type="button" className="botao botao--pequeno" aria-label="Mover para cima" onClick={() => moverUm(0, -1)}>↑</button>
+            <button type="button" className="botao botao--pequeno" aria-label="Mover para baixo" onClick={() => moverUm(0, 1)}>↓</button>
+            <button type="button" className="botao botao--pequeno" aria-label="Mover para a direita" onClick={() => moverUm(1, 0)}>→</button>
+          </div>
           <div className="linha-botoes">
             <button type="button" className="botao botao--pequeno botao--perigo" disabled={q.c1 - q.c0 + 1 >= pd.colunas}
               onClick={() => { mudar((b) => excluirColunas(b, q.c0, q.c1)); setSel(undefined); }}>
@@ -656,7 +683,7 @@ function EditorPadrao({ modelo: m, pd, ed, avisar, onApagar, prancheta, setPranc
       )}
       <p className="campo__dica">
         {modo === 'pintar' ? 'Toque ou arraste para pintar; tocar de novo com a mesma cor apaga. ' : ''}
-        No computador: Ctrl+C copia, Ctrl+X recorta, Ctrl+V cola, Delete apaga a seleção. As células têm a proporção do ponto da sua amostra.
+        No computador: Ctrl+C copia, Ctrl+X recorta, Ctrl+V cola, Delete apaga a seleção e as setas do teclado movem a seleção. As células têm a proporção do ponto da sua amostra.
       </p>
 
       <fieldset className="ajuste">

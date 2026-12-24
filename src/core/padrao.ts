@@ -117,3 +117,17 @@ export function aparar<T extends Bloco>(b: T): T {
 }
 
 export type { Padrao };
+
+/**
+ * Move o desenho selecionado dx colunas e dy linhas, sem sair do desenho
+ * (o deslocamento é limitado às bordas). O fundo do pedaço não apaga o que
+ * estiver no lugar novo. Devolve o desenho e a seleção já movida.
+ */
+export function moverSel<T extends Bloco>(b: T, s: Sel, dx: number, dy: number): { bloco: T; sel: Sel } {
+  const q = normalizar(s, b);
+  dx = Math.max(-q.c0, Math.min(b.colunas - 1 - q.c1, dx));
+  dy = Math.max(-q.r0, Math.min(b.linhas - 1 - q.r1, dy));
+  const sel = { c0: q.c0 + dx, c1: q.c1 + dx, r0: q.r0 + dy, r1: q.r1 + dy };
+  if (!dx && !dy) return { bloco: b, sel };
+  return { bloco: colar(apagar(b, q), copiar(b, q), sel.c0, sel.r0), sel };
+}
