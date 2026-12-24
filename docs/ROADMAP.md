@@ -51,6 +51,16 @@ derivadoDe: { modeloId, nome, em }                            ← adaptação
   na tela, nunca é salva.
   O editor exclui/insere colunas e linhas no meio, copia/recorta/cola/espelha um pedaço (`core/padrao.ts`), tem zoom e
   desfazer (um arrasto = um passo). Padrões de outros projetos podem ser trazidos (cópia, com as cores que usam).
+- **Novo projeto** (`#/novo`): do zero (técnica + formato em redondo ou no plano, cria a primeira peça) ou a partir de
+  uma receita em texto. O leitor (`core/receita.ts`, sem IA e sem custo) reconhece amostra, agulha, fio, tamanhos,
+  peças, montagem, trechos em cm/carreiras/"até medir", arremates de cava, diminuições/aumentos repetidos ou
+  distribuídos e arremate; mostra linha a linha o que entendeu. `montarPecas` monta as peças em qualquer amostra
+  (adaptar: larguras pela proporção de pontos, alturas em cm, diminuições redistribuídas na mesma altura) e
+  `equivalencias` compara as amostras, sugere agulha e estima novelos. O texto fica em `receitaOriginal` para
+  recalcular depois (aba Setup).
+- **Galeria de padrões** (`#/galeria`): registro especial da conta (`galeria: true`, sincroniza como os projetos e não
+  aparece na lista). A aba Padrões do projeto traz da galeria (cópia com as cores, `origemId`) e aplica numa peça com
+  prévia (peça inteira, sem a barra ou por carreiras).
 - **Esquema com textura**: cada peça é desenhada ponto a ponto (barra, tricô, cores do padrão), recortada no contorno.
 - **Progresso** ("estou na carreira 57") vai numa tabela à parte, `trico_progresso`, para não
   disputar com as edições do modelo.

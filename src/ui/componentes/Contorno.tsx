@@ -73,7 +73,7 @@ function Cotas({ md, H, sx, sy, larguraTotal, pts1cm }: {
         {ys.map((y) => <line key={y} x1={x - tick} x2={x + tick} y1={sy(y)} y2={sy(y)} />)}
         {ys.slice(1).map((y, i) => {
           const a = ys[i];
-          if (y - a < 0.05) return null;
+          if (y - a < 0.05 || Math.abs(sy(a) - sy(y)) < 26) return null;
           // Texto em pé, ao longo da cota (como num molde).
           const tx = lado === 'esq' ? x - 6 : x + 6;
           const ty = (sy(a) + sy(y)) / 2;
@@ -93,8 +93,13 @@ function Cotas({ md, H, sx, sy, larguraTotal, pts1cm }: {
   // Larguras nos níveis internos, só onde mudam.
   const internos: typeof md.niveis = [];
   let ultima = md.niveis[0]?.largura;
+  let ultimoY = sy(md.niveis[0]?.y ?? 0);
   for (const n of md.niveis.slice(1, -1)) {
-    if (Math.abs(n.largura - ultima) > 0.5) internos.push(n);
+    // Só onde a largura muda, e sem encostar no rótulo anterior nem no do topo.
+    if (Math.abs(n.largura - ultima) > 0.5 && Math.abs(sy(n.y) - ultimoY) > 16 && Math.abs(sy(n.y) - sy(H)) > 16) {
+      internos.push(n);
+      ultimoY = sy(n.y);
+    }
     ultima = n.largura;
   }
   // Cada diagonal: comprimento ao longo da borda (por fora) e quanto ela entra, numa cota horizontal
@@ -103,11 +108,20 @@ function Cotas({ md, H, sx, sy, larguraTotal, pts1cm }: {
   const cy = sy(H / 2);
   const diagonais = (lado: 'esq' | 'dir') => {
     const pts = lado === 'esq' ? md.esquerda : md.direita;
-    return pts.slice(1).map((p, i) => {
-      const a = pts[i];
+    // Trechos inclinados seguidos, no mesmo sentido (ex.: arremate da cava + diminuições), viram uma diagonal só.
+    const corridas: { a: typeof pts[0]; p: typeof pts[0]; comp: number }[] = [];
+    for (let k = 1; k < pts.length; k++) {
+      const a = pts[k - 1]; const b = pts[k];
+      const dxk = b.x - a.x;
+      if (Math.abs(dxk) < 0.05 || b.y - a.y < 0) continue;
+      const ult = corridas[corridas.length - 1];
+      if (ult && ult.p === a && Math.sign(ult.p.x - ult.a.x) === Math.sign(dxk)) { ult.p = b; ult.comp += Math.hypot(dxk, b.y - a.y); }
+      else corridas.push({ a, p: b, comp: Math.hypot(dxk, b.y - a.y) });
+    }
+    return corridas.map(({ a, p, comp }, i) => {
       const dx = Math.abs(p.x - a.x);
       const dy = p.y - a.y;
-      if (dx < 0.3 || dy < 0.05) return null;
+      if (dx < 0.3) return null;
       const [x1, y1, x2, y2] = [sx(a.x), sy(a.y), sx(p.x), sy(p.y)];
       let ang = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
       if (ang > 90) ang -= 180;
@@ -128,9 +142,11 @@ function Cotas({ md, H, sx, sy, larguraTotal, pts1cm }: {
       const mx = (x1 + x2) / 2 + nx * off; const my = (y1 + y2) / 2 + ny * off;
       return (
         <g key={`${lado}${i}`} className="contorno__diag">
-          <text x={mx} y={my} textAnchor="middle" dominantBaseline="middle" transform={`rotate(${ang} ${mx} ${my})`}>
-            {fmt(Math.hypot(dx, dy))} cm
-          </text>
+          {Math.abs(y2 - y1) >= 18 && (
+            <text x={mx} y={my} textAnchor="middle" dominantBaseline="middle" transform={`rotate(${ang} ${mx} ${my})`}>
+              {fmt(comp)} cm
+            </text>
+          )}
           <g className="contorno__recuo">
             <line x1={sx(n.x)} x2={sx(w.x)} y1={yN} y2={yN} />
             <line x1={sx(w.x)} x2={sx(w.x)} y1={sy(w.y)} y2={yN} className="contorno__chamada" />

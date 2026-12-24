@@ -1,5 +1,6 @@
 import { PONTOS_LIVRE, pontoBase } from '../core/livre.ts';
-import { SCHEMA_VERSION, type ConfigPonto, type ModeloReceita, type Peca, type Tecnica } from '../core/modelo.ts';
+import { SCHEMA_VERSION, type ConfigPonto, type Fantasia, type ModeloReceita, type Peca, type Tecnica } from '../core/modelo.ts';
+import { montarPecas, type ReceitaLida } from '../core/receita.ts';
 import { novoId } from '../storage/indexeddb.ts';
 
 export function novoModelo(tipo: 'retangulo' | 'livre' = 'retangulo'): ModeloReceita {
@@ -121,5 +122,70 @@ export function adaptacao(m: ModeloReceita): ModeloReceita {
     id: novoId(), nome: `${m.nome} (adaptação)`, criadoEm: agora, atualizadoEm: agora,
     derivadoDe: { modeloId: m.id, nome: m.nome, em: agora },
     resultado: undefined,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Novo projeto do zero (formato) e a partir de uma receita em texto
+// ---------------------------------------------------------------------------
+
+const CORES_FANTASIA = ['#c77d8f', '#5b8db8', '#7da36b', '#d09a4e', '#8c6bb1', '#4fa3a5'];
+
+/** Projeto em branco com uma primeira peça em redondo ou no plano. */
+export function projetoDoZero(nome: string, tecnica: Tecnica, formato: 'redondo' | 'plano'): ModeloReceita {
+  let m = novoModelo('livre');
+  if (nome.trim()) m.nome = nome.trim();
+  m = trocarTecnica(m, tecnica);
+  const p = novaPeca(m, formato === 'redondo' ? 'corpo' : 'branco');
+  p.nome = formato === 'redondo' ? 'Peça em redondo' : 'Peça';
+  p.emRedondo = formato === 'redondo';
+  if (formato === 'redondo') p.vista = 'outra';
+  return { ...m, pecas: [p] };
+}
+
+/** Pontos e carreiras por cm da amostra principal (sem amostra: undefined). */
+export function gaugeDoModelo(m: ModeloReceita): { ppc: number; cpc: number } | undefined {
+  const a = m.amostras.find((x) => x.id === m.amostraPrincipalId);
+  return a && a.pontos > 0 && a.carreiras > 0 && a.larguraCm > 0 && a.alturaCm > 0
+    ? { ppc: a.pontos / a.larguraCm, cpc: a.carreiras / a.alturaCm } : undefined;
+}
+
+/**
+ * Peças da receita na amostra do projeto. Os pontos fantasia que a receita cita
+ * entram no projeto (reaproveita os de mesmo nome).
+ */
+export function pecasDaReceita(m: ModeloReceita, rl: ReceitaLida): { pecas: Peca[]; fantasias: Fantasia[] } {
+  const fantasias = [...(m.fantasias ?? [])];
+  const porNome = (nome: string) => {
+    let f = fantasias.find((x) => x.nome.toLowerCase() === nome.toLowerCase());
+    if (!f) {
+      f = { id: novoId(), nome, simbolo: nome.slice(0, 1).toUpperCase(), cor: CORES_FANTASIA[fantasias.length % CORES_FANTASIA.length], tipo: 'ponto' };
+      fantasias.push(f);
+    }
+    return f.id;
+  };
+  const destino = gaugeDoModelo(m) ?? { ppc: 2, cpc: 2.8 };
+  const origem = rl.amostra ? { ppc: rl.amostra.pontos / rl.amostra.cm, cpc: rl.amostra.carreiras / rl.amostra.cm } : undefined;
+  const pecas = montarPecas(rl, { origem, destino, tecnica: m.tecnica, fantasia: porNome, novoId });
+  return { pecas, fantasias };
+}
+
+export function projetoDaReceita(texto: string, tamanho: number, rl: ReceitaLida, sua?: { pts10: number; carr10: number; agulhaMm?: number }): ModeloReceita {
+  let m = novoModelo('livre');
+  m = trocarTecnica(m, rl.tecnica);
+  const primeira = texto.split(/\r?\n/).map((l) => l.trim()).find(Boolean);
+  if (primeira && primeira.length <= 60 && rl.linhas[0]?.resumo === 'Texto (sem instrução)') m.nome = primeira;
+  else m.nome = 'Projeto da receita';
+  const a = m.amostras[0];
+  const g = sua ?? (rl.amostra ? { pts10: (rl.amostra.pontos / rl.amostra.cm) * 10, carr10: (rl.amostra.carreiras / rl.amostra.cm) * 10 } : undefined);
+  if (g) m.amostras = [{ ...a, larguraCm: 10, alturaCm: 10, pontos: Math.round(g.pts10 * 10) / 10, carreiras: Math.round(g.carr10 * 10) / 10 }];
+  const agulha = sua?.agulhaMm ?? rl.agulhaMm;
+  if (agulha) m.ferramenta = { ...m.ferramenta, diametroMm: agulha };
+  if (rl.fio?.metros && rl.fio.gramas && !sua) m.fio = { ...m.fio, nome: rl.fio.nome, rotulo: { metros: rl.fio.metros, gramas: rl.fio.gramas } };
+  m.fantasias = [];
+  const { pecas, fantasias } = pecasDaReceita(m, rl);
+  return {
+    ...m, pecas, fantasias,
+    receitaOriginal: { texto, tamanho, amostra: rl.amostra, agulhaMm: rl.agulhaMm, fio: rl.fio },
   };
 }

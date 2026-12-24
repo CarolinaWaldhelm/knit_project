@@ -12,6 +12,7 @@ export interface ResumoLista {
   tecnica: ModeloReceita['tecnica'];
   molde: ModeloReceita['molde']['tipo'];
   atualizadoEm: string;
+  galeria?: boolean;
 }
 
 export interface RepositorioModelos {

@@ -429,3 +429,42 @@ button, input, textarea { font: inherit; color: inherit; }
 .editor-padrao__zoom { align-items: center; gap: 8px; }
 .editor-padrao__zoom .botao { min-width: 44px; font-size: 1.1rem; }
 .contorno__textura { image-rendering: pixelated; pointer-events: none; }
+
+/* Novo projeto */
+.topo-simples { display: flex; align-items: center; gap: 8px; margin: 8px 0 16px; }
+.topo-simples h1 { margin: 0; font-size: 1.5rem; }
+.novo-projeto { display: grid; gap: 16px; }
+.novo-projeto__caminhos { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.cartao--opcao { display: grid; gap: 6px; text-align: left; font: inherit; color: inherit; cursor: pointer; border: 1px solid var(--borda); }
+.cartao--opcao strong { font-size: 1.15rem; color: var(--primaria); }
+.cartao--opcao span { color: var(--suave); }
+.cartao--opcao:hover, .cartao--opcao:focus-visible { border-color: var(--primaria); }
+.formatos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; border: 0; padding: 0; margin: 12px 0; }
+.formatos legend { margin-bottom: 8px; }
+.formato { display: grid; justify-items: center; gap: 4px; padding: 14px 10px; border: 2px solid var(--borda); border-radius: 14px; background: var(--cartao); color: inherit; font: inherit; cursor: pointer; text-align: center; }
+.formato svg { width: 56px; height: 56px; fill: none; stroke: var(--primaria); stroke-width: 2.5; }
+.formato span { font-size: .85rem; color: var(--suave); }
+.formato.is-ativo { border-color: var(--primaria); background: color-mix(in srgb, var(--primaria) 8%, var(--cartao)); }
+.receita__texto { width: 100%; min-height: 220px; font: inherit; font-size: .95rem; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 10px; background: var(--fundo); color: inherit; resize: vertical; }
+.receita__linhas { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.receita__linhas li { display: grid; grid-template-columns: 22px 1fr; column-gap: 6px; padding: 6px 8px; border-radius: 8px; }
+.receita__linhas li.is-ok { background: color-mix(in srgb, #3c8a5a 8%, transparent); }
+.receita__linhas li.is-nao { background: var(--atencao-fundo); }
+.receita__linhas li.is-neutro { color: var(--suave); }
+.receita__marca { font-weight: 700; text-align: center; }
+.is-ok .receita__marca { color: #2f7a4c; }
+.is-nao .receita__marca { color: var(--atencao); }
+.receita__original { font-size: .9rem; }
+.receita__resumo { grid-column: 2; font-size: .85rem; color: var(--info); }
+.receita__pecas { margin: 12px 0 0; padding-left: 20px; }
+.receita__original-texto { white-space: pre-wrap; font: inherit; font-size: .85rem; background: var(--fundo); padding: 10px; border-radius: 8px; max-height: 320px; overflow: auto; }
+.equivalencias { display: grid; gap: 8px; margin: 12px 0; }
+.equivalencias__tabela { border-collapse: collapse; width: 100%; max-width: 480px; font-variant-numeric: tabular-nums; }
+.equivalencias__tabela th, .equivalencias__tabela td { padding: 6px 8px; border-bottom: 1px solid var(--borda); text-align: right; }
+.equivalencias__tabela th:first-child, .equivalencias__tabela tbody th { text-align: left; font-weight: 500; }
+/* Aplicar padrão numa peça */
+.aplicar-peca__corpo { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: flex-start; }
+.aplicar-peca__campos { flex: 1 1 280px; display: grid; gap: 10px; }
+.aplicar-peca__previa { margin: 0; flex: 0 0 auto; display: grid; justify-items: center; gap: 4px; }
+.aplicar-peca__previa svg { background: var(--fundo); border-radius: 8px; }
+a.botao { text-decoration: none; }

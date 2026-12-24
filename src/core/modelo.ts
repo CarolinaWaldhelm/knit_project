@@ -213,6 +213,8 @@ export interface Padrao {
   /** Tamanho pedido ao criar (cm); os pontos valem pela amostra daquele momento. */
   larguraCm?: number;
   alturaCm?: number;
+  /** Padrão trazido da galeria (ou de outro projeto): id do original. */
+  origemId?: Id;
 }
 
 export type DirecaoPeca = 'baixo_para_cima' | 'cima_para_baixo';
@@ -435,6 +437,16 @@ export interface ModeloReceita {
   padroes?: Padrao[];
   /** Adaptação: cópia independente com link para o modelo de origem. */
   derivadoDe?: { modeloId: Id; nome: string; em: ISODate };
+  /** Registro especial da conta: a galeria de padrões (não aparece na lista de projetos). */
+  galeria?: boolean;
+  /** Projeto criado a partir de uma receita em texto: o original, para adaptar de novo. */
+  receitaOriginal?: {
+    texto: string;
+    tamanho: number;
+    amostra?: { pontos: number; carreiras: number; cm: number };
+    agulhaMm?: number;
+    fio?: { nome?: string; metros?: number; gramas?: number; novelos?: number };
+  };
 
   /** @futuro v3 */
   eventos?: EventoCarreira[];

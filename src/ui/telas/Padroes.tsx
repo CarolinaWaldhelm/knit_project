@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fmt } from '../../core/calculos.ts';
-import { gaugeDaPeca, infoPonto } from '../../core/livre.ts';
-import type { Fantasia, ModeloReceita, Padrao } from '../../core/modelo.ts';
+import { compilarPeca, gaugeDaPeca, infoPonto } from '../../core/livre.ts';
+import type { Fantasia, ModeloReceita, Padrao, ZonaPonto } from '../../core/modelo.ts';
 import {
   aparar, apagar, colar, copiar, espelharH, espelharSel, espelharV, excluirColunas, excluirLinhas, inserirColunas, inserirLinhas,
   MAX_PADRAO, normalizar, redimensionar, type Bloco, type Sel,
@@ -10,6 +10,10 @@ import { novoId, repositorio } from '../../storage/indexeddb.ts';
 import { CampoNumero } from '../componentes/CampoNumero.tsx';
 import type { useModelo } from '../useModelo.ts';
 import { Fantasias } from './Pecas.tsx';
+import { Contorno } from '../componentes/Contorno.tsx';
+import { Escolha } from '../componentes/Escolha.tsx';
+import { lerGaleria } from '../galeria.ts';
+import { hrefRota } from '../rotas.ts';
 
 type Editor = ReturnType<typeof useModelo>;
 type Atualizar = Editor['atualizar'];
@@ -35,7 +39,8 @@ export function MiniPadrao({ modelo: m, pd, largura = 72 }: { modelo: ModeloRece
   );
 }
 
-export function Padroes({ modelo: m, ed, avisar }: { modelo: ModeloReceita; ed: Editor; avisar: (t: string) => void }) {
+/** Criar e desenhar padrões (a galeria usa esta tela; o projeto também, para editar um desenho). */
+export function Padroes({ modelo: m, ed, avisar, galeria }: { modelo: ModeloReceita; ed: Editor; avisar: (t: string) => void; galeria?: boolean }) {
   const { atualizar } = ed;
   // Área de transferência: vale entre os padrões deste projeto.
   const [prancheta, setPrancheta] = useState<Bloco>();
@@ -67,11 +72,13 @@ export function Padroes({ modelo: m, ed, avisar }: { modelo: ModeloReceita; ed: 
   return (
     <div className="setup">
       <section className="cartao">
-        <h2>Padrões</h2>
+        <h2>{galeria ? 'Seus padrões' : 'Padrões'}</h2>
         <p className="descricao">
-          Desenhe um motivo ponto a ponto (bolinhas, corações, listras) com as cores ou pontos fantasia abaixo. Depois, na grade de uma peça,
-          selecione uma área e use “Aplicar padrão”: ele se repete pela área, com o espaço que você escolher.
+          {galeria
+            ? 'Sempre que tiver uma ideia, crie aqui: desenhe o motivo ponto a ponto (bolinhas, corações, peixes) com as cores ou pontos fantasia abaixo. Depois, em qualquer projeto, na aba Padrões, é só trazer da galeria e aplicar numa peça.'
+            : 'Desenhe um motivo ponto a ponto com as cores ou pontos fantasia abaixo.'}
         </p>
+        {galeria && <AmostraReferencia modelo={m} atualizar={atualizar} />}
         {lista.length > 0 && (
           <ul className="lista-padroes">
             {lista.map((pd) => (
@@ -100,7 +107,7 @@ export function Padroes({ modelo: m, ed, avisar }: { modelo: ModeloReceita; ed: 
             </div>
           ) : (
             <>
-              <p className="descricao">Sem amostra no Setup, informe direto em pontos e carreiras.</p>
+              <p className="descricao">{galeria ? 'Sem amostra de referência, informe direto em pontos e carreiras.' : 'Sem amostra no Setup, informe direto em pontos e carreiras.'}</p>
               <div className="grade-2">
                 <CampoNumero rotulo="Pontos" inteiro min={1} valor={cols} onChange={setCols} />
                 <CampoNumero rotulo="Carreiras" inteiro min={1} valor={lins} onChange={setLins} />
@@ -115,10 +122,239 @@ export function Padroes({ modelo: m, ed, avisar }: { modelo: ModeloReceita; ed: 
       {atual && <EditorPadrao key={atual.id} modelo={m} pd={atual} ed={ed} avisar={avisar} prancheta={prancheta} setPrancheta={setPrancheta}
         onApagar={() => setEditando(undefined)} />}
 
-      <DeOutrosProjetos modelo={m} atualizar={atualizar} avisar={avisar} onUsar={setEditando} />
+      {!galeria && <DeOutrosProjetos modelo={m} atualizar={atualizar} avisar={avisar} onUsar={setEditando} />}
 
       <Fantasias modelo={m} atualizar={atualizar} />
     </div>
+  );
+}
+
+
+/** Na galeria: amostra só para converter cm em pontos ao criar um padrão. */
+function AmostraReferencia({ modelo: m, atualizar }: { modelo: ModeloReceita; atualizar: Atualizar }) {
+  const a = m.amostras[0];
+  const set = (k: 'pontos' | 'carreiras', v?: number) =>
+    atualizar((x) => ({ ...x, amostras: x.amostras.map((y, i) => (i === 0 ? { ...y, larguraCm: 10, alturaCm: 10, [k]: v ?? 0 } : y)) }));
+  return (
+    <fieldset className="ajuste">
+      <legend className="campo__rotulo">Amostra de referência (opcional)</legend>
+      <p className="campo__dica">Para criar o padrão em cm. Os padrões ficam guardados em pontos e carreiras, e servem para qualquer projeto.</p>
+      <div className="grade-2">
+        <CampoNumero rotulo="Pontos em 10 cm" min={1} valor={a?.pontos || undefined} onChange={(v) => set('pontos', v)} />
+        <CampoNumero rotulo="Carreiras em 10 cm" min={1} valor={a?.carreiras || undefined} onChange={(v) => set('carreiras', v)} />
+      </div>
+    </fieldset>
+  );
+}
+
+/** Traz uma cópia de um padrão (com as cores/pontos que ele usa) para o projeto. */
+export function copiarPadraoPara(x: ModeloReceita, origem: ModeloReceita, pd: Padrao): { modelo: ModeloReceita; id: string } {
+  const fantasias = [...(x.fantasias ?? [])];
+  const mapa = new Map<string, string>();
+  for (const id of new Set(pd.celulas.filter(Boolean))) {
+    const f = origem.fantasias?.find((y) => y.id === id);
+    if (!f) continue;
+    const igual = fantasias.find((y) => y.nome.trim().toLowerCase() === f.nome.trim().toLowerCase());
+    if (igual) mapa.set(id, igual.id);
+    else { const n: Fantasia = { ...f, id: novoId() }; fantasias.push(n); mapa.set(id, n.id); }
+  }
+  const novo: Padrao = { ...pd, id: novoId(), origemId: pd.id, celulas: pd.celulas.map((v) => (v ? mapa.get(v) ?? '' : '')) };
+  return { modelo: { ...x, fantasias, padroes: [...(x.padroes ?? []), novo] }, id: novo.id };
+}
+
+/** Aba Padrões do projeto: trazer da galeria e aplicar numa peça. */
+export function PadroesDoProjeto({ modelo: m, ed, avisar }: { modelo: ModeloReceita; ed: Editor; avisar: (t: string) => void }) {
+  const { atualizar } = ed;
+  const lista = m.padroes ?? [];
+  const [galeria, setGaleria] = useState<ModeloReceita>();
+  const [editando, setEditando] = useState<string>();
+  const [prancheta, setPrancheta] = useState<Bloco>();
+  useEffect(() => { void lerGaleria().then(setGaleria); }, []);
+  const daGaleria = (galeria?.padroes ?? []).filter((pd) => !lista.some((x) => x.origemId === pd.id));
+
+  function trazer(pd: Padrao) {
+    if (!galeria) return;
+    let novoId_ = '';
+    atualizar((x) => { const r = copiarPadraoPara(x, galeria, pd); novoId_ = r.id; return r.modelo; });
+    avisar(`${pd.nome} trazido da galeria`);
+    return novoId_;
+  }
+
+  const usos = (m.pecas ?? []).flatMap((p) => p.zonas.filter((z) => z.padrao).map((z) => ({ p, z })));
+  const atual = lista.find((x) => x.id === editando);
+
+  return (
+    <div className="setup">
+      <section className="cartao">
+        <h2>Padrões deste projeto</h2>
+        {lista.length === 0 ? (
+          <p className="descricao">Nenhum padrão ainda. Traga um da sua galeria abaixo, ou <a href="#/galeria">crie um na galeria</a>.</p>
+        ) : (
+          <ul className="lista-padroes">
+            {lista.map((pd) => (
+              <li key={pd.id} className={pd.id === editando ? 'is-ativo' : ''}>
+                <div className="lista-padroes__abrir">
+                  <MiniPadrao modelo={m} pd={pd} />
+                  <span>
+                    <strong>{pd.nome}</strong>
+                    <small>{pd.colunas} pts × {pd.linhas} carr</small>
+                    <button type="button" className="link" onClick={() => setEditando(editando === pd.id ? undefined : pd.id)}>
+                      {editando === pd.id ? 'Fechar desenho' : 'Ajustar desenho'}
+                    </button>
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {atual && <EditorPadrao key={atual.id} modelo={m} pd={atual} ed={ed} avisar={avisar} prancheta={prancheta} setPrancheta={setPrancheta}
+        onApagar={() => setEditando(undefined)} />}
+
+      <AplicarNaPeca modelo={m} atualizar={atualizar} avisar={avisar} />
+
+      {usos.length > 0 && (
+        <section className="cartao">
+          <h2>Onde os padrões estão aplicados</h2>
+          <ul className="marcacoes">
+            {usos.map(({ p, z }) => {
+              const pd = lista.find((x) => x.id === z.padrao!.id);
+              return (
+                <li key={z.id}>
+                  <span><strong>{pd?.nome ?? 'Padrão'}</strong> em {p.nome}: carreiras {z.carreiras.de}–{z.carreiras.ate}, colunas {z.colunas.de + 1}–{z.colunas.ate + 1}</span>
+                  <a className="link" href={hrefRota({ tela: 'modelo', id: m.id, passo: 'pecas', pecaId: p.id })}>Ver na peça</a>
+                  <button type="button" className="botao botao--pequeno botao--perigo" aria-label="Tirar o padrão desta área"
+                    onClick={() => atualizar((x) => ({ ...x, pecas: x.pecas?.map((q) => (q.id === p.id ? { ...q, zonas: q.zonas.filter((y) => y.id !== z.id) } : q)) }))}>✕</button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      <section className="cartao">
+        <h2>Trazer da galeria</h2>
+        <p className="descricao">Seus padrões ficam na <a href="#/galeria">galeria</a>, na tela inicial. Traga uma cópia para este projeto (com as cores que ele usa).</p>
+        {!galeria || (galeria.padroes ?? []).length === 0 ? (
+          <p className="descricao">A galeria ainda está vazia. <a href="#/galeria">Criar um padrão na galeria</a></p>
+        ) : daGaleria.length === 0 ? (
+          <p className="descricao">Todos os padrões da galeria já estão neste projeto.</p>
+        ) : (
+          <ul className="lista-padroes">
+            {daGaleria.map((pd) => (
+              <li key={pd.id}>
+                <div className="lista-padroes__abrir">
+                  <MiniPadrao modelo={galeria} pd={pd} />
+                  <span>
+                    <strong>{pd.nome}</strong>
+                    <small>{pd.colunas} pts × {pd.linhas} carr</small>
+                    <button type="button" className="botao botao--pequeno" onClick={() => trazer(pd)}>Usar neste projeto</button>
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <DeOutrosProjetos modelo={m} atualizar={atualizar} avisar={avisar} onUsar={() => undefined} />
+      <Fantasias modelo={m} atualizar={atualizar} />
+    </div>
+  );
+}
+
+/** Escolher padrão, peça e área, ver a prévia e aplicar. */
+function AplicarNaPeca({ modelo: m, atualizar, avisar }: { modelo: ModeloReceita; atualizar: Atualizar; avisar: (t: string) => void }) {
+  const lista = m.padroes ?? [];
+  const pecas = m.pecas ?? [];
+  const [pdId, setPdId] = useState<string>();
+  const [pecaId, setPecaId] = useState<string>();
+  const [area, setArea] = useState<'inteira' | 'semBarra' | 'carreiras'>('semBarra');
+  const [de, setDe] = useState<number>();
+  const [ate, setAte] = useState<number>();
+  const [espPts, setEspPts] = useState<number | undefined>(4);
+  const [espCarr, setEspCarr] = useState<number | undefined>(4);
+  const [alternar, setAlternar] = useState(true);
+  const pd = lista.find((x) => x.id === (pdId ?? lista[0]?.id));
+  const peca = pecas.find((x) => x.id === (pecaId ?? pecas[0]?.id));
+  const comp = useMemo(() => (peca ? compilarPeca(m, peca) : undefined), [m, peca]);
+  if (!lista.length || !pecas.length || !pd || !peca || !comp) {
+    return (
+      <section className="cartao">
+        <h2>Aplicar numa peça</h2>
+        <p className="descricao">{!pecas.length ? 'Crie uma peça na aba Peças para aplicar um padrão.' : 'Traga um padrão da galeria (abaixo) para aplicar numa peça.'}</p>
+      </section>
+    );
+  }
+  const total = comp.linhas.length;
+  // "Sem a barra": começa depois do primeiro grupo de carreiras (normalmente a barra).
+  const fimBarra = peca.carreiras.length > 1 ? peca.carreiras[0].vezes : 0;
+  const faixa = area === 'inteira' ? { de: 1, ate: total }
+    : area === 'semBarra' ? { de: Math.min(total, fimBarra + 1), ate: total }
+    : { de: Math.max(1, Math.min(total, de ?? 1)), ate: Math.max(1, Math.min(total, ate ?? total)) };
+  const zona: ZonaPonto = {
+    id: 'previa', ponto: '', carreiras: { de: Math.min(faixa.de, faixa.ate), ate: Math.max(faixa.de, faixa.ate) },
+    colunas: { de: 0, ate: comp.colunas - 1 }, ref: { colunas: comp.colunas, carreiras: total },
+    padrao: { id: pd.id, espacoPts: espPts ?? 0, espacoCarr: espCarr ?? 0, alternar },
+  };
+  const previa = compilarPeca(m, { ...peca, zonas: [...peca.zonas, zona] });
+  const g = comp.gauge;
+  const larg = Math.min(260, typeof window === 'undefined' ? 260 : window.innerWidth - 90);
+  const escala = previa.larguraMaxCm && previa.alturaCm ? Math.min(larg / Math.max(previa.larguraMaxCm, 1), 300 / Math.max(previa.alturaCm, 1)) : 4;
+
+  return (
+    <section className="cartao aplicar-peca">
+      <h2>Aplicar numa peça</h2>
+      <div className="aplicar-peca__corpo">
+        <div className="aplicar-peca__campos">
+          <label className="campo">
+            <span className="campo__rotulo">Padrão</span>
+            <select className="campo__select" value={pd.id} onChange={(e) => setPdId(e.target.value)}>
+              {lista.map((x) => <option key={x.id} value={x.id}>{x.nome} ({x.colunas} × {x.linhas})</option>)}
+            </select>
+          </label>
+          <label className="campo">
+            <span className="campo__rotulo">Peça</span>
+            <select className="campo__select" value={peca.id} onChange={(e) => setPecaId(e.target.value)}>
+              {pecas.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+            </select>
+          </label>
+          <Escolha rotulo="Onde" estilo="chips" valor={area} onChange={setArea} opcoes={[
+            { valor: 'semBarra', texto: 'Tudo menos a barra' },
+            { valor: 'inteira', texto: 'Peça inteira' },
+            { valor: 'carreiras', texto: 'Escolher carreiras' },
+          ]} />
+          {area === 'carreiras' && (
+            <div className="grade-2">
+              <CampoNumero rotulo="Da carreira" inteiro min={1} valor={de ?? 1} onChange={setDe}
+                dica={g ? `${fmt(((de ?? 1) - 1) / g.carrPorCm)} cm do início` : undefined} />
+              <CampoNumero rotulo="Até a carreira" inteiro min={1} valor={ate ?? total} onChange={setAte}
+                dica={g ? `${fmt((ate ?? total) / g.carrPorCm)} cm · a peça tem ${total}` : `a peça tem ${total}`} />
+            </div>
+          )}
+          <div className="grade-2">
+            <CampoNumero rotulo="Espaço entre eles" unidade="pts" inteiro min={0} valor={espPts} onChange={setEspPts} />
+            <CampoNumero rotulo="Espaço entre fileiras" unidade="carr" inteiro min={0} valor={espCarr} onChange={setEspCarr} />
+          </div>
+          <label className="checkbox">
+            <input type="checkbox" checked={alternar} onChange={(e) => setAlternar(e.target.checked)} />
+            <span>Alternado (cada fileira desencontrada da anterior)</span>
+          </label>
+          <p className="campo__dica">Para uma área de colunas específicas, selecione na grade da peça e use “Aplicar padrão na área”.</p>
+          <button type="button" className="botao botao--primario" onClick={() => {
+            atualizar((x) => ({ ...x, pecas: x.pecas?.map((q) => (q.id === peca.id ? { ...q, zonas: [...q.zonas, { ...zona, id: novoId() }] } : q)) }));
+            avisar(`${pd.nome} aplicado em ${peca.nome}`);
+          }}>Aplicar {pd.nome} em {peca.nome}</button>
+        </div>
+        <figure className="aplicar-peca__previa">
+          {!g ? <p className="campo__dica">Preencha a amostra na aba Setup para ver a prévia.</p> : <svg width={(previa.larguraMaxCm || 10) * escala + 4} height={(previa.alturaCm || 10) * escala + 4} role="img" aria-label={`Prévia: ${peca.nome} com ${pd.nome}`}>
+            <Contorno modelo={m} c={previa} escala={escala} cotas={false} x={2} y={2} />
+          </svg>}
+          <figcaption className="campo__dica">Prévia</figcaption>
+        </figure>
+      </div>
+    </section>
   );
 }
 
@@ -465,7 +701,7 @@ function DeOutrosProjetos({ modelo: m, atualizar, avisar, onUsar }: {
       const lista = await repositorio.listar();
       const r: { modelo: ModeloReceita; pd: Padrao }[] = [];
       for (const x of lista) {
-        if (x.id === m.id) continue;
+        if (x.id === m.id || x.galeria) continue;
         const o = await repositorio.obter(x.id).catch(() => undefined);
         for (const pd of o?.padroes ?? []) r.push({ modelo: o!, pd });
       }

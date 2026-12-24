@@ -8,7 +8,7 @@ import { StatusSync } from '../componentes/StatusSync.tsx';
 import { useEstadoSync } from '../sessao.ts';
 import type { ResumoLista } from '../../storage/repositorio.ts';
 import { baixar } from '../baixar.ts';
-import { adaptacao, novoModelo } from '../novoModelo.ts';
+import { adaptacao } from '../novoModelo.ts';
 import { irPara } from '../rotas.ts';
 
 function quando(iso: string): string {
@@ -25,7 +25,7 @@ export function Home({ avisar, email }: { avisar: (t: string) => void; email?: s
   const [erro, setErro] = useState<string>();
   const arquivo = useRef<HTMLInputElement>(null);
 
-  const recarregar = () => repositorio.listar().then(setLista, () => setErro('Não foi possível ler os modelos salvos neste navegador.'));
+  const recarregar = () => repositorio.listar().then((l) => setLista(l.filter((x) => !x.galeria)), () => setErro('Não foi possível ler os modelos salvos neste navegador.'));
   useEffect(() => { void recarregar(); return observarDados(() => void recarregar()); }, []);
   const sync = useEstadoSync();
 
@@ -38,12 +38,6 @@ export function Home({ avisar, email }: { avisar: (t: string) => void; email?: s
     if (!confirm(aviso)) return;
     parar();
     try { await sair(); } finally { await local.limpar(); }
-  }
-
-  async function criar(tipo: 'livre' | 'retangulo') {
-    const m = novoModelo(tipo);
-    await repositorio.salvar(m);
-    irPara({ tela: 'modelo', id: m.id, passo: 'setup' });
   }
 
   async function adaptar(r: ResumoLista) {
@@ -97,14 +91,14 @@ export function Home({ avisar, email }: { avisar: (t: string) => void; email?: s
       )}
 
       <div className="novo">
-        <button type="button" className="botao botao--primario botao--grande" onClick={() => criar('livre')}>
+        <a className="botao botao--primario botao--grande" href="#/novo">
           + Novo projeto
-          <span className="botao__sub">Peças montadas por blocos, grade e esquema</span>
-        </button>
-        <button type="button" className="botao botao--grande" onClick={() => criar('retangulo')}>
-          + Molde retângulo
-          <span className="botao__sub">Cachecol, manta ou painel reto</span>
-        </button>
+          <span className="botao__sub">Do zero ou a partir de uma receita</span>
+        </a>
+        <a className="botao botao--grande" href="#/galeria">
+          Galeria de padrões
+          <span className="botao__sub">Crie e guarde seus padrões para usar em qualquer projeto</span>
+        </a>
       </div>
 
       <section aria-labelledby="titulo-lista">
@@ -113,7 +107,7 @@ export function Home({ avisar, email }: { avisar: (t: string) => void; email?: s
         {lista && lista.length === 0 && (
           <div className="vazio">
             <p><strong>Nenhum modelo ainda.</strong></p>
-            <p>Crie o primeiro: informe a amostra, monte as peças em cm e o app calcula pontos e carreiras.</p>
+            <p>Crie o primeiro do zero, ou cole uma receita que você já tem e o app monta as peças.</p>
           </div>
         )}
         <ul className="lista-modelos">
@@ -122,7 +116,7 @@ export function Home({ avisar, email }: { avisar: (t: string) => void; email?: s
               <a className="cartao-modelo__principal" href={`#/modelo/${m.id}/setup`}>
                 <span className={`selo selo--${m.tecnica}`}>{m.tecnica === 'trico' ? 'Tricô' : 'Crochê'}</span>
                 <strong className="cartao-modelo__nome">{m.nome}</strong>
-                <span className="cartao-modelo__meta">{MOLDES[m.molde]?.nome ?? m.molde} · editado {quando(m.atualizadoEm)}</span>
+                <span className="cartao-modelo__meta">{m.molde === 'livre' ? 'Projeto' : MOLDES[m.molde]?.nome ?? m.molde} · editado {quando(m.atualizadoEm)}</span>
               </a>
               <div className="cartao-modelo__acoes">
                 <a className="botao botao--pequeno" href={`#/modelo/${m.id}/resumo`}>Resumo</a>

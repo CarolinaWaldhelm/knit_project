@@ -101,7 +101,7 @@ export const repositorio: RepositorioModelos = {
   async listar(): Promise<ResumoLista[]> {
     const todos = await local.todos();
     return todos
-      .map((m) => ({ id: m.id, nome: m.nome, tecnica: m.tecnica, molde: m.molde.tipo, atualizadoEm: m.atualizadoEm }))
+      .map((m) => ({ id: m.id, nome: m.nome, tecnica: m.tecnica, molde: m.molde.tipo, atualizadoEm: m.atualizadoEm, galeria: m.galeria }))
       .sort((a, b) => b.atualizadoEm.localeCompare(a.atualizadoEm));
   },
   async obter(id) {

@@ -1,6 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
 import { ModeloLayout } from './telas/ModeloLayout.tsx';
 import { Home } from './telas/Home.tsx';
+import { NovoProjeto } from './telas/NovoProjeto.tsx';
+import { Galeria } from './telas/Galeria.tsx';
 import { useRota } from './rotas.ts';
 import { useSessao } from './sessao.ts';
 import { Login } from './telas/Login.tsx';
@@ -23,6 +25,8 @@ export function App() {
         : nuvemConfigurada && !sessao.userId ? <Login />
         : rota.tela === 'home'
           ? <Home avisar={avisar} email={sessao.email} />
+          : rota.tela === 'novo' ? <NovoProjeto avisar={avisar} />
+          : rota.tela === 'galeria' ? <Galeria avisar={avisar} />
           : <ModeloLayout key={rota.id} id={rota.id} passo={rota.passo} pecaId={rota.pecaId} avisar={avisar} />}
       <div className={`toast${toast ? ' is-visivel' : ''}`} role="status" aria-live="polite">{toast}</div>
     </>
