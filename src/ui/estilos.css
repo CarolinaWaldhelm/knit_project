@@ -471,3 +471,20 @@ a.botao { text-decoration: none; }
 .editor-padrao__grade--selecionar .editor-padrao__cel.is-sel { cursor: move; }
 .editor-padrao__setas { align-items: center; }
 .editor-padrao__setas .botao { min-width: 44px; font-size: 1.1rem; }
+
+/* Calculadora de TEX */
+.calc-tex { display: grid; gap: 12px; margin: 16px 0; }
+.calc-tex > summary { cursor: pointer; list-style: none; display: grid; gap: 2px; }
+.calc-tex > summary::-webkit-details-marker { display: none; }
+.calc-tex > summary h2 { margin: 0; display: inline-flex; align-items: center; gap: 8px; }
+.calc-tex > summary h2::after { content: '▾'; font-size: .9rem; color: var(--suave); transition: transform .15s; }
+.calc-tex:not([open]) > summary h2::after { transform: rotate(-90deg); }
+.calc-tex__sub { color: var(--suave); font-size: .9rem; }
+.calc-tex__resultado { background: var(--primaria-clara); border-radius: 12px; padding: 12px 14px; display: grid; gap: 6px; }
+.calc-tex__resultado ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
+.calc-tex__tex { margin: 0; font-size: 1.6rem; color: var(--primaria); }
+.calc-tex__tex span { font-size: .9rem; color: var(--suave); }
+.calc-tex__anotar { align-items: end; margin-top: 6px; }
+.calc-tex__anotar .campo { flex: 1 1 200px; }
+.calc-tex__tabela { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; display: block; overflow-x: auto; }
+.calc-tex__tabela th, .calc-tex__tabela td { padding: 6px 8px; border-bottom: 1px solid var(--borda); text-align: left; white-space: nowrap; }

@@ -5,6 +5,7 @@ import { local, repositorio } from '../../storage/indexeddb.ts';
 import { sair } from '../../storage/nuvem.ts';
 import { observarDados, parar, sincronizar } from '../../storage/sincronizacao.ts';
 import { StatusSync } from '../componentes/StatusSync.tsx';
+import { CalculadoraTex } from '../componentes/CalculadoraTex.tsx';
 import { useEstadoSync } from '../sessao.ts';
 import type { ResumoLista } from '../../storage/repositorio.ts';
 import { baixar } from '../baixar.ts';
@@ -100,6 +101,8 @@ export function Home({ avisar, email }: { avisar: (t: string) => void; email?: s
           <span className="botao__sub">Crie e guarde seus padrões para usar em qualquer projeto</span>
         </a>
       </div>
+
+      <CalculadoraTex />
 
       <section aria-labelledby="titulo-lista">
         <h2 id="titulo-lista" className="secao-titulo">Meus modelos</h2>
