@@ -50,3 +50,12 @@ export function resultadoTex(tex: number, exato: boolean): ResultadoTex {
   const c = CATEGORIAS[categoria];
   return { tex, metros100g: 100_000 / tex, diametroMm, categoria, agulhaTrico: c.agulhaTrico, agulhaCroche: c.agulhaCroche, exato };
 }
+
+/**
+ * Fio guardado puxa umidade, e parte do peso medido é água. Tira essa parte:
+ * com 12%, o TEX sem umidade é 88% do medido.
+ */
+export function texSemUmidade(tex: number, umidadePct = 12): number {
+  const p = Math.max(0, Math.min(90, umidadePct));
+  return tex * (1 - p / 100);
+}

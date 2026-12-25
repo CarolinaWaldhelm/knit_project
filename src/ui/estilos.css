@@ -62,7 +62,7 @@ button, input, textarea { font: inherit; color: inherit; }
 }
 
 /* Layout */
-.pagina { max-width: 680px; margin: 0 auto; padding: 20px 16px calc(32px + env(safe-area-inset-bottom)); display: grid; gap: 16px; }
+.pagina { max-width: 680px; margin: 0 auto; padding: 20px 16px calc(32px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .pagina--com-barra { padding-top: 16px; }
 .cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: var(--raio); padding: 16px; box-shadow: var(--sombra); display: grid; gap: 14px; }
 .cartao > h2 { margin-bottom: 0; }
@@ -473,7 +473,8 @@ a.botao { text-decoration: none; }
 .editor-padrao__setas .botao { min-width: 44px; font-size: 1.1rem; }
 
 /* Calculadora de TEX */
-.calc-tex { display: grid; gap: 12px; margin: 16px 0; }
+.calc-tex { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 16px 0; min-width: 0; max-width: 100%; }
+.calc-tex::details-content { min-width: 0; }
 .calc-tex > summary { cursor: pointer; list-style: none; display: grid; gap: 2px; }
 .calc-tex > summary::-webkit-details-marker { display: none; }
 .calc-tex > summary h2 { margin: 0; display: inline-flex; align-items: center; gap: 8px; }
@@ -486,5 +487,14 @@ a.botao { text-decoration: none; }
 .calc-tex__tex span { font-size: .9rem; color: var(--suave); }
 .calc-tex__anotar { align-items: end; margin-top: 6px; }
 .calc-tex__anotar .campo { flex: 1 1 200px; }
-.calc-tex__tabela { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; display: block; overflow-x: auto; }
+.calc-tex__tabela { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
 .calc-tex__tabela th, .calc-tex__tabela td { padding: 6px 8px; border-bottom: 1px solid var(--borda); text-align: left; white-space: nowrap; }
+.calc-tex__dois { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.calc-tex__dois > div { display: grid; gap: 2px; align-content: start; }
+.calc-tex__dois > div + div { border-left: 1px solid var(--borda); padding-left: 12px; }
+.calc-tex__rotulo { font-size: .85rem; color: var(--suave); }
+.calc-tex__tex--medido { color: var(--texto); }
+.calc-tex__nota { margin: 4px 0 0; font-size: .92rem; }
+.calc-tex > * { min-width: 0; }
+.calc-tex__tabela { max-width: 100%; }
+.calc-tex__rolagem { overflow-x: auto; max-width: 100%; }

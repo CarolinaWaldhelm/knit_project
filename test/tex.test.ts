@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resultadoTex, texPorPeso, texPorVoltas } from '../src/core/tex.ts';
+import { resultadoTex, texPorPeso, texPorVoltas, texSemUmidade } from '../src/core/tex.ts';
 
 test('TEX pelo peso de um pedaço medido', () => {
   assert.equal(texPorPeso(10, 1.5), 150);
@@ -17,4 +17,10 @@ test('TEX estimado pelas voltas em 2,5 cm', () => {
   assert.ok(['leve', 'medio'].includes(resultadoTex(t, false).categoria));
   // Mais voltas = fio mais fino.
   assert.ok(texPorVoltas(20)! < texPorVoltas(10)!);
+});
+
+test('TEX sem a umidade (12% do peso)', () => {
+  assert.equal(texSemUmidade(250), 220);
+  assert.equal(Math.round(resultadoTex(texSemUmidade(250), true).metros100g), 455);
+  assert.equal(texSemUmidade(250, 0), 250);
 });
