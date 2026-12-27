@@ -13,6 +13,7 @@ import { baixar } from '../baixar.ts';
 import { adaptacao } from '../novoModelo.ts';
 import { hrefRota, irPara, type AbaInicio } from '../rotas.ts';
 import { GaleriaPadroes } from './GaleriaPadroes.tsx';
+import { GaleriaPontos } from './GaleriaPontos.tsx';
 
 function quando(iso: string): string {
   const d = new Date(iso);
@@ -25,12 +26,13 @@ function quando(iso: string): string {
 
 const ABAS: { id: AbaInicio; texto: string; icone: string }[] = [
   { id: 'projetos', texto: 'Projetos', icone: 'M4 6h16M4 12h16M4 18h10' },
-  { id: 'padroes', texto: 'Padrões', icone: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z' },
+  { id: 'padroes', texto: 'Padronagens', icone: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z' },
+  { id: 'pontos', texto: 'Pontos', icone: 'M6 18 12 6l6 12M8.5 13h7' },
   { id: 'tex', texto: 'TEX', icone: 'M12 3v18M5 7h14M7 7l-3 7h6zM17 7l-3 7h6z' },
 ];
 
-/** Tela inicial: três abas (projetos, padrões, calculadora de TEX) e a conta num canto. */
-export function Home({ avisar, email, aba = 'projetos', padraoId }: { avisar: (t: string) => void; email?: string; aba?: AbaInicio; padraoId?: string }) {
+/** Tela inicial: abas (projetos, padronagens, pontos fantasia, calculadora de TEX) e a conta num canto. */
+export function Home({ avisar, email, aba = 'projetos', padraoId, pontoId }: { avisar: (t: string) => void; email?: string; aba?: AbaInicio; padraoId?: string; pontoId?: string }) {
   return (
     <div className="inicio">
       <header className="inicio__topo">
@@ -49,6 +51,7 @@ export function Home({ avisar, email, aba = 'projetos', padraoId }: { avisar: (t
       <main className="pagina pagina--inicio">
         {aba === 'projetos' && <Projetos avisar={avisar} />}
         {aba === 'padroes' && <GaleriaPadroes avisar={avisar} padraoId={padraoId} />}
+        {aba === 'pontos' && <GaleriaPontos avisar={avisar} pontoId={pontoId} />}
         {aba === 'tex' && <CalculadoraTex />}
       </main>
     </div>

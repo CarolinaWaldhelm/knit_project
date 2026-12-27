@@ -49,7 +49,7 @@ export function AmostraReferencia({ modelo: m, atualizar }: { modelo: ModeloRece
   return (
     <fieldset className="ajuste">
       <legend className="campo__rotulo">Amostra de referência (opcional)</legend>
-      <p className="campo__dica">Para criar o padrão em cm. Os padrões ficam guardados em pontos e carreiras, e servem para qualquer projeto.</p>
+      <p className="campo__dica">Para criar a padronagem em cm. As padronagens ficam guardadas em pontos e carreiras, e servem para qualquer projeto.</p>
       <div className="grade-2">
         <CampoNumero rotulo="Pontos em 10 cm" min={1} valor={a?.pontos || undefined} onChange={(v) => set('pontos', v)} />
         <CampoNumero rotulo="Carreiras em 10 cm" min={1} valor={a?.carreiras || undefined} onChange={(v) => set('carreiras', v)} />
@@ -97,9 +97,9 @@ export function PadroesDoProjeto({ modelo: m, ed, avisar }: { modelo: ModeloRece
   return (
     <div className="setup">
       <section className="cartao">
-        <h2>Padrões deste projeto</h2>
+        <h2>Padronagens deste projeto</h2>
         {lista.length === 0 ? (
-          <p className="descricao">Nenhum padrão ainda. Traga um da sua galeria abaixo, ou <a href="#/padroes">crie um na aba Padrões</a> da tela inicial.</p>
+          <p className="descricao">Nenhuma padronagem ainda. Traga uma da galeria abaixo, ou <a href="#/padroes">crie uma na aba Padronagens</a> da tela inicial.</p>
         ) : (
           <ul className="lista-padroes">
             {lista.map((pd) => (
@@ -127,15 +127,15 @@ export function PadroesDoProjeto({ modelo: m, ed, avisar }: { modelo: ModeloRece
 
       {usos.length > 0 && (
         <section className="cartao">
-          <h2>Onde os padrões estão aplicados</h2>
+          <h2>Onde as padronagens estão aplicadas</h2>
           <ul className="marcacoes">
             {usos.map(({ p, z }) => {
               const pd = lista.find((x) => x.id === z.padrao!.id);
               return (
                 <li key={z.id}>
-                  <span><strong>{pd?.nome ?? 'Padrão'}</strong> em {p.nome}: carreiras {z.carreiras.de}–{z.carreiras.ate}, colunas {z.colunas.de + 1}–{z.colunas.ate + 1}</span>
+                  <span><strong>{pd?.nome ?? 'Padronagem'}</strong> em {p.nome}: carreiras {z.carreiras.de}–{z.carreiras.ate}, colunas {z.colunas.de + 1}–{z.colunas.ate + 1}</span>
                   <a className="link" href={hrefRota({ tela: 'modelo', id: m.id, passo: 'pecas', pecaId: p.id })}>Ver na peça</a>
-                  <button type="button" className="botao botao--pequeno botao--perigo" aria-label="Tirar o padrão desta área"
+                  <button type="button" className="botao botao--pequeno botao--perigo" aria-label="Tirar a padronagem desta área"
                     onClick={() => atualizar((x) => ({ ...x, pecas: x.pecas?.map((q) => (q.id === p.id ? { ...q, zonas: q.zonas.filter((y) => y.id !== z.id) } : q)) }))}>✕</button>
                 </li>
               );
@@ -146,11 +146,11 @@ export function PadroesDoProjeto({ modelo: m, ed, avisar }: { modelo: ModeloRece
 
       <section className="cartao">
         <h2>Trazer da galeria</h2>
-        <p className="descricao">Seus padrões ficam na aba <a href="#/padroes">Padrões</a> da tela inicial. Traga uma cópia para este projeto (com as cores que ele usa).</p>
+        <p className="descricao">Suas padronagens ficam na aba <a href="#/padroes">Padronagens</a> da tela inicial. Traga uma cópia para este projeto.</p>
         {!galeria || (galeria.padroes ?? []).length === 0 ? (
-          <p className="descricao">A galeria ainda está vazia. <a href="#/padroes">Criar um padrão</a></p>
+          <p className="descricao">A galeria ainda está vazia. <a href="#/padroes">Criar uma padronagem</a></p>
         ) : daGaleria.length === 0 ? (
-          <p className="descricao">Todos os padrões da galeria já estão neste projeto.</p>
+          <p className="descricao">Todas as padronagens da galeria já estão neste projeto.</p>
         ) : (
           <ul className="lista-padroes">
             {daGaleria.map((pd) => (
@@ -194,7 +194,7 @@ function AplicarNaPeca({ modelo: m, atualizar, avisar }: { modelo: ModeloReceita
     return (
       <section className="cartao">
         <h2>Aplicar numa peça</h2>
-        <p className="descricao">{!pecas.length ? 'Crie uma peça na aba Peças para aplicar um padrão.' : 'Traga um padrão da galeria (abaixo) para aplicar numa peça.'}</p>
+        <p className="descricao">{!pecas.length ? 'Crie uma peça na aba Peças para aplicar uma padronagem.' : 'Traga uma padronagem da galeria (abaixo) para aplicar numa peça.'}</p>
       </section>
     );
   }
@@ -220,7 +220,7 @@ function AplicarNaPeca({ modelo: m, atualizar, avisar }: { modelo: ModeloReceita
       <div className="aplicar-peca__corpo">
         <div className="aplicar-peca__campos">
           <label className="campo">
-            <span className="campo__rotulo">Padrão</span>
+            <span className="campo__rotulo">Padronagem</span>
             <select className="campo__select" value={pd.id} onChange={(e) => setPdId(e.target.value)}>
               {lista.map((x) => <option key={x.id} value={x.id}>{x.nome} ({x.colunas} × {x.linhas})</option>)}
             </select>
@@ -252,7 +252,7 @@ function AplicarNaPeca({ modelo: m, atualizar, avisar }: { modelo: ModeloReceita
             <input type="checkbox" checked={alternar} onChange={(e) => setAlternar(e.target.checked)} />
             <span>Alternado (cada fileira desencontrada da anterior)</span>
           </label>
-          <p className="campo__dica">Para uma área de colunas específicas, selecione na grade da peça e use “Aplicar padrão na área”.</p>
+          <p className="campo__dica">Para uma área de colunas específicas, selecione na grade da peça e use “Aplicar padronagem na área”.</p>
           <button type="button" className="botao botao--primario" onClick={() => {
             atualizar((x) => ({ ...x, pecas: x.pecas?.map((q) => (q.id === peca.id ? { ...q, zonas: [...q.zonas, { ...zona, id: novoId() }] } : q)) }));
             avisar(`${pd.nome} aplicado em ${peca.nome}`);
@@ -405,9 +405,9 @@ export function EditorPadrao({ modelo: m, pd, ed, avisar, onApagar, prancheta, s
     <section className="cartao editor-padrao">
       <div className="painel-selecao__topo">
         <label className="campo editor-padrao__nome">
-          <span className="sr-only">Nome do padrão</span>
+          <span className="sr-only">Nome da padronagem</span>
           <input type="text" value={pd.nome} onChange={(e) => set({ nome: e.target.value })}
-            onBlur={(e) => { if (!e.target.value.trim()) set({ nome: 'Padrão' }); }} />
+            onBlur={(e) => { if (!e.target.value.trim()) set({ nome: 'Padronagem' }); }} />
         </label>
         <span className="linha-botoes">
           <button type="button" className="botao botao--pequeno" onClick={() => { setSel(undefined); ed.desfazer(); }} disabled={!ed.podeDesfazer}>↶ Desfazer</button>
@@ -415,11 +415,11 @@ export function EditorPadrao({ modelo: m, pd, ed, avisar, onApagar, prancheta, s
           <button type="button" className="botao botao--pequeno" onClick={() => {
             const novo = { ...pd, id: novoId(), nome: `${pd.nome} (cópia)` };
             atualizar((x) => ({ ...x, padroes: [...(x.padroes ?? []), novo] }));
-            avisar('Padrão duplicado');
+            avisar('Padronagem duplicada');
           }}>Duplicar</button>
           <button type="button" className="botao botao--pequeno botao--perigo" onClick={() => {
             const usado = (m.pecas ?? []).some((p) => p.zonas.some((z) => z.padrao?.id === pd.id));
-            if (!confirm(usado ? `“${pd.nome}” está aplicado em peças. Apagar o padrão e essas áreas?` : `Apagar “${pd.nome}”?`)) return;
+            if (!confirm(usado ? `“${pd.nome}” está aplicado em peças. Apagar a padronagem e essas áreas?` : `Apagar “${pd.nome}”?`)) return;
             atualizar((x) => ({
               ...x,
               padroes: x.padroes?.filter((y) => y.id !== pd.id),
@@ -671,7 +671,7 @@ function DeOutrosProjetos({ modelo: m, atualizar, avisar, onUsar }: {
 
   return (
     <section className="cartao">
-      <h2>Padrões dos seus outros projetos</h2>
+      <h2>Padronagens dos seus outros projetos</h2>
       <p className="descricao">Traga uma cópia para este projeto, junto com as cores e pontos que ele usa. O original não muda.</p>
       <ul className="lista-padroes">
         {outros.map(({ modelo: o, pd }) => (

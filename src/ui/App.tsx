@@ -23,7 +23,7 @@ export function App() {
       {nuvemConfigurada && sessao.carregando ? <main className="pagina"><p>Carregando…</p></main>
         : nuvemConfigurada && !sessao.userId ? <Login />
         : rota.tela === 'home'
-          ? <Home avisar={avisar} email={sessao.email} aba={rota.aba} padraoId={rota.padraoId} />
+          ? <Home avisar={avisar} email={sessao.email} aba={rota.aba} padraoId={rota.padraoId} pontoId={rota.pontoId} />
           : rota.tela === 'novo' ? <NovoProjeto avisar={avisar} />
           : <ModeloLayout key={rota.id} id={rota.id} passo={rota.passo} pecaId={rota.pecaId} avisar={avisar} />}
       <div className={`toast${toast ? ' is-visivel' : ''}`} role="status" aria-live="polite">{toast}</div>

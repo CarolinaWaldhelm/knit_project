@@ -4,7 +4,7 @@ import {
   compilarPeca, fatorDeitada, infoPonto, lerPosicoes, montagemDaMetade, nomeZona, PONTOS_LIVRE, pontoBase, repeticoesNaArea, zonaAtual,
   type GrupoCompilado, type LinhaCompilada, type PecaCompilada,
 } from '../../core/livre.ts';
-import type { GrupoCarreiras, ModeloReceita, Peca, PontoLivre, VistaPeca, ZonaPonto } from '../../core/modelo.ts';
+import type { Fantasia, GrupoCarreiras, ModeloReceita, Peca, PontoLivre, VistaPeca, ZonaPonto } from '../../core/modelo.ts';
 import { novoId } from '../../storage/indexeddb.ts';
 import { Avisos } from '../componentes/Avisos.tsx';
 import { CampoNumero } from '../componentes/CampoNumero.tsx';
@@ -13,6 +13,8 @@ import { Grade, LegendaGrade, type Selecao } from '../componentes/Grade.tsx';
 import { hrefRota } from '../rotas.ts';
 import type { useModelo } from '../useModelo.ts';
 import { NOME_VISTA } from './Pecas.tsx';
+import { lerGaleria } from '../galeria.ts';
+import { pontosDaGaleria } from './GaleriaPontos.tsx';
 
 type Editor = ReturnType<typeof useModelo>;
 
@@ -113,7 +115,7 @@ function AplicarPadrao({ modelo: m, sel, onAplicar }: { modelo: ModeloReceita; s
   if (!pd) {
     return (
       <p className="descricao">
-        Para repetir um desenho (bolinhas, motivos de cor) nesta área, crie um padrão na aba <a href={hrefRota({ tela: 'modelo', id: m.id, passo: 'padroes' })}>Padrões</a>.
+        Para repetir um desenho (bolinhas, motivos de cor) nesta área, use a aba <a href={hrefRota({ tela: 'modelo', id: m.id, passo: 'padroes' })}>Padronagens</a>.
       </p>
     );
   }
@@ -121,10 +123,10 @@ function AplicarPadrao({ modelo: m, sel, onAplicar }: { modelo: ModeloReceita; s
   const reps = repeticoesNaArea(pd, zp, sel.c1 - sel.c0 + 1, sel.r1 - sel.r0 + 1);
   return (
     <fieldset className="ajuste">
-      <legend className="campo__rotulo">Aplicar padrão na área</legend>
+      <legend className="campo__rotulo">Aplicar padronagem na área</legend>
       <div className="selecao-campos">
         <label className="campo">
-          <span className="campo__rotulo">Padrão</span>
+          <span className="campo__rotulo">Padronagem</span>
           <select className="campo__select" value={pd.id} onChange={(e) => setId(e.target.value)}>
             {lista.map((x) => <option key={x.id} value={x.id}>{x.nome} ({x.colunas} × {x.linhas})</option>)}
           </select>
@@ -194,6 +196,36 @@ function posicaoDaColuna(l: LinhaCompilada, col: number): number {
   return l.lado === 'direito' ? l.antes - i : i + 1;
 }
 
+const GAL = 'galeria:';
+
+/** Troca os pontos escolhidos da galeria por uma cópia no projeto (reaproveita um de mesmo nome). */
+function trazerDaGaleria(x: ModeloReceita, galeria: Fantasia[]): ModeloReceita {
+  const usados = new Set<string>();
+  for (const p of x.pecas ?? []) {
+    for (const g of p.carreiras) if (g.ponto.startsWith(GAL)) usados.add(g.ponto);
+    for (const z of p.zonas) if (z.ponto.startsWith(GAL)) usados.add(z.ponto);
+  }
+  if (!usados.size) return x;
+  const fantasias = [...(x.fantasias ?? [])];
+  const mapa = new Map<string, string>();
+  for (const u of usados) {
+    const f = galeria.find((y) => GAL + y.id === u);
+    if (!f) { mapa.set(u, pontoBase(x.tecnica)); continue; }
+    const igual = fantasias.find((y) => y.nome.trim().toLowerCase() === f.nome.trim().toLowerCase());
+    if (igual) mapa.set(u, igual.id);
+    else { const n = { ...f, id: novoId() }; fantasias.push(n); mapa.set(u, n.id); }
+  }
+  const troca = (v: string) => mapa.get(v) ?? v;
+  return {
+    ...x, fantasias,
+    pecas: x.pecas?.map((p) => ({
+      ...p,
+      carreiras: p.carreiras.map((g) => ({ ...g, ponto: troca(g.ponto) })),
+      zonas: p.zonas.map((z) => ({ ...z, ponto: troca(z.ponto) })),
+    })),
+  };
+}
+
 export function PecaEditor({ modelo: m, pecaId, ed, avisar }: { modelo: ModeloReceita; pecaId: string; ed: Editor; avisar: (t: string) => void }) {
   const peca = m.pecas?.find((p) => p.id === pecaId);
   const c = useMemo(() => (peca ? compilarPeca(m, peca) : undefined), [m, peca]);
@@ -201,6 +233,9 @@ export function PecaEditor({ modelo: m, pecaId, ed, avisar }: { modelo: ModeloRe
   const [tam, setTam] = useState<number>();
   const [sel, setSel] = useState<Selecao>();
   const [selecionar, setSelecionar] = useState(!toque);
+  // Pontos fantasia da galeria da conta: aparecem na lista e entram no projeto quando usados.
+  const [galeria, setGaleria] = useState<Fantasia[]>([]);
+  useEffect(() => { void lerGaleria().then((g) => setGaleria(pontosDaGaleria(g))); }, []);
 
   if (!peca || !c) {
     return (
@@ -217,12 +252,16 @@ export function PecaEditor({ modelo: m, pecaId, ed, avisar }: { modelo: ModeloRe
   const f = fatorDeitada(c);
 
   const setPeca = (fn: (p: Peca) => Peca) =>
-    ed.atualizar((x) => ({ ...x, pecas: x.pecas?.map((p) => (p.id === pecaId ? fn(p) : p)) }));
+    ed.atualizar((x) => trazerDaGaleria({ ...x, pecas: x.pecas?.map((p) => (p.id === pecaId ? fn(p) : p)) }, galeria));
   /** Muda as carreiras mantendo encadeado quem continuava da anterior. */
   const setCarreiras = (fn: (xs: GrupoCarreiras[]) => GrupoCarreiras[]) =>
     setPeca((p) => ({ ...p, carreiras: encadear(p.carreiras, fn(p.carreiras)) }));
-  const opcoesTrecho = [...PONTOS_LIVRE[m.tecnica], ...(m.fantasias ?? []).map((q) => ({ id: q.id, nome: q.nome }))];
-  const opcoesZona = [...PONTOS_LIVRE[m.tecnica].filter((p) => p.zona), ...(m.fantasias ?? []).map((q) => ({ id: q.id, nome: q.nome }))];
+  const doProjeto = (m.fantasias ?? []).map((q) => ({ id: q.id, nome: q.nome }));
+  const nomes = new Set((m.fantasias ?? []).map((q) => q.nome.trim().toLowerCase()));
+  const daGaleria = galeria.filter((q) => q.nome.trim() && !nomes.has(q.nome.trim().toLowerCase()))
+    .map((q) => ({ id: GAL + q.id, nome: q.nome }));
+  const opcoesTrecho = [...PONTOS_LIVRE[m.tecnica], ...doProjeto, ...daGaleria];
+  const opcoesZona = [...PONTOS_LIVRE[m.tecnica].filter((p) => p.zona), ...doProjeto, ...daGaleria];
   const fimTotal = c.grupos.length ? c.grupos[c.grupos.length - 1].pontosFim : undefined;
 
   const mover = (i: number, d: -1 | 1) => setPeca((p) => {
@@ -448,7 +487,7 @@ export function PecaEditor({ modelo: m, pecaId, ed, avisar }: { modelo: ModeloRe
                 zonas: [...p.zonas, { id: novoId(), ponto: '', padrao, carreiras: { de: sel.r0, ate: sel.r1 }, colunas: { de: sel.c0, ate: sel.c1 },
                   ref: { colunas: c.colunas, carreiras: c.linhas.length } }],
               }));
-              avisar('Padrão aplicado na área');
+              avisar('Padronagem aplicada na área');
             }} />
 
             <div>
@@ -470,7 +509,7 @@ export function PecaEditor({ modelo: m, pecaId, ed, avisar }: { modelo: ModeloRe
 
         {peca.zonas.length > 0 && (
           <section className="cartao">
-            <h2>Áreas de ponto e padrões</h2>
+            <h2>Áreas de ponto e padronagens</h2>
             <ul className="marcacoes">
               {peca.zonas.map((z) => {
                 const a = zonaAtual(z, c.colunas, c.linhas.length);

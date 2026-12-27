@@ -11,7 +11,7 @@ export function novoModelo(tipo: 'retangulo' | 'livre' = 'retangulo'): ModeloRec
     nome: m.nome.replace('Novo modelo', 'Novo projeto'),
     molde: { tipo: 'livre', versao: 1, params: {} },
     pecas: [],
-    fantasias: [{ id: novoId(), nome: 'Fantasia A', simbolo: 'X', cor: '#c77d8f' }],
+    fantasias: [],
   };
 }
 

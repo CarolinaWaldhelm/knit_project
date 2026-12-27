@@ -1,5 +1,5 @@
 import type { ModeloReceita } from '../core/modelo.ts';
-import { repositorio } from '../storage/indexeddb.ts';
+import { novoId, repositorio } from '../storage/indexeddb.ts';
 import { novoModelo } from './novoModelo.ts';
 
 /**
@@ -10,7 +10,9 @@ import { novoModelo } from './novoModelo.ts';
 export async function idDaGaleria(): Promise<string> {
   const todas = (await repositorio.listar()).filter((r) => r.galeria);
   if (todas.length === 0) {
-    const m: ModeloReceita = { ...novoModelo('livre'), nome: 'Galeria de padrões', galeria: true, pecas: [] };
+    // Começa com uma cor para desenhar as padronagens; os pontos fantasia a usuária cria.
+    const m: ModeloReceita = { ...novoModelo('livre'), nome: 'Galeria de padrões', galeria: true, pecas: [],
+      fantasias: [{ id: novoId(), tipo: 'cor', nome: 'Cor A', simbolo: '1', cor: '#c77d8f' }] };
     await repositorio.salvar(m);
     return m.id;
   }

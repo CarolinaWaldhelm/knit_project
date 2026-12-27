@@ -38,14 +38,14 @@ function Conteudo({ id, avisar, padraoId }: { id: string; avisar: (t: string) =>
   if (padraoId) {
     return (
       <div className="galeria-editor">
-        <a className="voltar-texto" href={hrefRota({ tela: 'home', aba: 'padroes' })}>‹ Todos os padrões</a>
+        <a className="voltar-texto" href={hrefRota({ tela: 'home', aba: 'padroes' })}>‹ Todas as padronagens</a>
         {atual ? (
           <>
             <EditorPadrao key={atual.id} modelo={m} pd={atual} ed={ed} avisar={avisar} prancheta={prancheta} setPrancheta={setPrancheta}
               onApagar={() => irPara({ tela: 'home', aba: 'padroes' })} />
             <Fantasias modelo={m} atualizar={ed.atualizar} />
           </>
-        ) : <p>Este padrão não existe mais.</p>}
+        ) : <p>Esta padronagem não existe mais.</p>}
       </div>
     );
   }
@@ -58,7 +58,7 @@ function Conteudo({ id, avisar, padraoId }: { id: string; avisar: (t: string) =>
           <li>
             <button type="button" className="galeria__quadro galeria__quadro--novo" onClick={() => setCriando(true)}>
               <span className="galeria__mais" aria-hidden="true">+</span>
-              <span>Novo padrão</span>
+              <span>Nova padronagem</span>
             </button>
           </li>
         )}
@@ -73,7 +73,7 @@ function Conteudo({ id, avisar, padraoId }: { id: string; avisar: (t: string) =>
         ))}
       </ul>
       {lista.length === 0 && !criando && (
-        <p className="descricao galeria__vazio">Desenhe motivos ponto a ponto (bolinhas, corações, peixes) e use em qualquer projeto, na aba Padrões dele.</p>
+        <p className="descricao galeria__vazio">Desenhe motivos ponto a ponto (bolinhas, corações, peixes) e use em qualquer projeto, na aba Padronagens dele.</p>
       )}
     </>
   );
@@ -95,7 +95,7 @@ function NovoPadrao({ modelo: m, ed, avisar, onFechar }: { modelo: ModeloReceita
     if (!pts || !carr) return;
     const c = Math.min(MAX_PADRAO, pts), l = Math.min(MAX_PADRAO, carr);
     const pd: Padrao = {
-      id: novoId(), nome: nome.trim() || `Padrão ${(m.padroes ?? []).length + 1}`,
+      id: novoId(), nome: nome.trim() || `Padronagem ${(m.padroes ?? []).length + 1}`,
       colunas: c, linhas: l, celulas: Array(c * l).fill(''),
       larguraCm: usaCm ? lcm : undefined, alturaCm: usaCm ? acm : undefined,
     };
@@ -106,8 +106,8 @@ function NovoPadrao({ modelo: m, ed, avisar, onFechar }: { modelo: ModeloReceita
   }
 
   return (
-    <section className="cartao galeria__novo" aria-label="Novo padrão">
-      <h2>Novo padrão</h2>
+    <section className="cartao galeria__novo" aria-label="Nova padronagem">
+      <h2>Nova padronagem</h2>
       <label className="campo">
         <span className="campo__rotulo">Nome</span>
         <input type="text" value={nome} placeholder="Ex.: Bolinhas" autoFocus onChange={(e) => setNome(e.target.value)} />

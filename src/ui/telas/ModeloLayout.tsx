@@ -21,7 +21,7 @@ const PASSOS_MOLDE: { id: Passo; texto: string }[] = [
 const PASSOS_LIVRE: { id: Passo; texto: string }[] = [
   { id: 'setup', texto: 'Setup' },
   { id: 'pecas', texto: 'Peças' },
-  { id: 'padroes', texto: 'Padrões' },
+  { id: 'padroes', texto: 'Padronagens' },
   { id: 'esquema', texto: 'Esquema' },
   { id: 'tricotar', texto: 'Tricotar' },
   { id: 'resumo', texto: 'Resumo' },
@@ -68,6 +68,7 @@ export function ModeloLayout({ id, passo, pecaId, avisar }: { id: string; passo:
         <nav className="passos" aria-label="Etapas" style={{ '--n': PASSOS.length } as CSSProperties}>
           {PASSOS.map((p, n) => (
             <a key={p.id} href={`#/modelo/${id}/${p.id}`} className={`passo${p.id === atual ? ' is-ativo' : ''}`}
+              ref={p.id === atual ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined}
               aria-current={p.id === atual ? 'step' : undefined}>
               <span className="passo__n">{n + 1}</span>{p.texto}
             </a>

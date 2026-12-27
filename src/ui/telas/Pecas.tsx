@@ -8,10 +8,19 @@ import { novoId, repositorio } from '../../storage/indexeddb.ts';
 import { Escolha } from '../componentes/Escolha.tsx';
 import { CampoNumero } from '../componentes/CampoNumero.tsx';
 import { MiniContorno } from '../componentes/Contorno.tsx';
-import { duplicarPeca, novaPeca, type ModeloPeca } from '../novoModelo.ts';
+import { duplicarPeca, novaPeca } from '../novoModelo.ts';
 import { hrefRota, irPara } from '../rotas.ts';
 
 type Atualizar = (f: (m: ModeloReceita) => ModeloReceita) => void;
+
+/** Frente, costas e manga mudam o desenho do esquema; pelo nome dá para saber. */
+function vistaPeloNome(nome: string): VistaPeca {
+  const n = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/\bmanga/.test(n)) return 'manga';
+  if (/\bcostas\b/.test(n)) return 'costas';
+  if (/\bfrente\b/.test(n)) return 'frente';
+  return 'outra';
+}
 
 export const NOME_VISTA: Record<VistaPeca, string> = { frente: 'Frente', costas: 'Costas', corpo: 'Corpo (frente e costas juntas)', manga: 'Manga', outra: 'Outra' };
 const CORES = ['#c77d8f', '#5b8fb9', '#6aa36f', '#d49a3a', '#8e6bb8', '#4aa3a3'];
@@ -21,9 +30,13 @@ export function Pecas({ modelo: m, atualizar, avisar }: { modelo: ModeloReceita;
   const original = useOriginal(m);
   const fio = useMemo(() => estimarFio(m), [m]);
 
-  function adicionar(tipo: ModeloPeca) {
-    const p = novaPeca(m, tipo);
+  const [nomeNova, setNomeNova] = useState('');
+  function adicionar() {
+    const nome = nomeNova.trim();
+    if (!nome) return;
+    const p = { ...novaPeca(m, 'branco'), nome, vista: vistaPeloNome(nome) };
     atualizar((x) => ({ ...x, pecas: [...(x.pecas ?? []), p] }));
+    setNomeNova('');
     irPara({ tela: 'modelo', id: m.id, passo: 'pecas', pecaId: p.id });
   }
 
@@ -57,7 +70,6 @@ export function Pecas({ modelo: m, atualizar, avisar }: { modelo: ModeloReceita;
 
       <section className="cartao">
         <h2>Peças</h2>
-        {!comp.length && <p className="descricao">Comece por uma peça. Ela já vem com uma barra e o corpo, calculados pela sua amostra; depois você monta carreira a carreira. Na agulha circular, frente e costas são uma peça só: use “Corpo em redondo”.</p>}
         <ul className="lista-pecas">
           {comp.map((c) => (
             <li key={c.peca.id} className="cartao-peca">
@@ -86,20 +98,17 @@ export function Pecas({ modelo: m, atualizar, avisar }: { modelo: ModeloReceita;
             </li>
           ))}
         </ul>
-        <div>
-          <p className="campo__rotulo">Nova peça</p>
-          <div className="linha-botoes">
-            <button type="button" className="botao" onClick={() => adicionar('costas')}>+ Costas</button>
-            <button type="button" className="botao" onClick={() => adicionar('frente')}>+ Frente</button>
-            <button type="button" className="botao" onClick={() => adicionar('corpo')} title="Frente e costas juntas, em agulha circular">+ Corpo em redondo</button>
-            <button type="button" className="botao" onClick={() => adicionar('manga')}>+ Manga</button>
-            <button type="button" className="botao" onClick={() => adicionar('branco')}>+ Em branco</button>
-          </div>
-        </div>
+        <form className="nova-peca" onSubmit={(e) => { e.preventDefault(); adicionar(); }}>
+          <label className="campo">
+            <span className="campo__rotulo">Nova peça</span>
+            <input type="text" value={nomeNova} onChange={(e) => setNomeNova(e.target.value)} placeholder="Nome da peça" />
+            <span className="campo__dica">Divida o projeto nas partes que você vai tricotar separadas. Num casaco, por exemplo: o que será a manga e o que será o corpo.</span>
+          </label>
+          <button type="submit" className="botao botao--primario" disabled={!nomeNova.trim()}>Criar peça</button>
+        </form>
       </section>
 
       {comp.length > 0 && <CartaoFio est={fio} modeloId={m.id} />}
-      <Fantasias modelo={m} atualizar={atualizar} />
     </div>
   );
 }
@@ -155,7 +164,7 @@ export function Fantasias({ modelo: m, atualizar }: { modelo: ModeloReceita; atu
       <h2>Pontos fantasia e cores</h2>
       <p className="descricao">
         Dê o nome que quiser: um ponto diferente (ex.: trança, pipoca) ou uma cor de fio para fazer color pattern.
-        Aparecem na grade com símbolo e cor. Use numa área da grade de uma peça ou desenhe com eles na aba Padrões.
+        Aparecem na grade com símbolo e cor. Use numa área da grade de uma peça ou desenhe com eles na aba Padronagens.
       </p>
       <ul className="lista-fantasias">
         {lista.map((f) => (

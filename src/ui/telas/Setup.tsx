@@ -160,7 +160,7 @@ function AdaptarReceita({ modelo: m, atualizar }: { modelo: ModeloReceita; atual
         <pre className="receita__original-texto">{r.texto}</pre>
       </details>
       <button type="button" className="botao" disabled={!g} onClick={() => {
-        if (!confirm('Recalcular as peças da receita para a amostra atual? As peças feitas pela receita são montadas de novo (o que você mudou nelas à mão se perde; outras peças e padrões ficam).')) return;
+        if (!confirm('Recalcular as peças da receita para a amostra atual? As peças feitas pela receita são montadas de novo (o que você mudou nelas à mão se perde; outras peças e padronagens ficam).')) return;
         atualizar((x) => {
           const rl = lerReceita(r.texto, r.tamanho);
           const { pecas, fantasias } = pecasDaReceita(x, rl);
