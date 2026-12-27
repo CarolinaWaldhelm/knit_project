@@ -128,10 +128,6 @@ export function Setup({ modelo: m, d, atualizar }: { modelo: ModeloReceita; d: D
             </div>
           </details>
         ) : null}
-        <label className="checkbox">
-          <input type="checkbox" checked={!!a.lavadaBloqueada} onChange={(e) => setAmostra({ lavadaBloqueada: e.target.checked })} />
-          Amostra lavada / bloqueada
-        </label>
         <p className={`gauge${d.gauge ? '' : ' gauge--vazio'}`} aria-live="polite">
           {d.gauge
             ? <><strong>{fmt(d.gauge.ptsPorCm, 2)} pts/cm</strong> · <strong>{fmt(d.gauge.carrPorCm, 2)} carr/cm</strong>
