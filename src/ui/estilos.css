@@ -156,8 +156,8 @@ button, input, textarea { font: inherit; color: inherit; }
 .gauge--vazio { background: var(--fundo); color: var(--suave); font-size: .92rem; }
 
 /* Simulador */
-.simulador { display: grid; grid-template-columns: 132px 1fr; gap: 16px; align-items: start; }
-.simulador__quadro { width: 132px; height: 132px; }
+.simulador { display: grid; grid-template-columns: 180px 1fr; gap: 16px; align-items: start; }
+.simulador__quadro { width: 180px; height: 180px; }
 .simulador__fundo { fill: var(--fundo); stroke: var(--borda); }
 .simulador__pontos { fill: var(--fio); stroke: color-mix(in srgb, var(--fio) 60%, #000); stroke-width: .8; }
 .simulador--duro .simulador__pontos { fill: color-mix(in srgb, var(--fio) 70%, #000); }
@@ -556,3 +556,14 @@ a.botao { text-decoration: none; }
 .voltar-texto { color: var(--primaria); text-decoration: none; font-weight: 600; }
 .cartao-modelo { overflow: visible; }
 @media (max-width: 759px) { body:has(.abas-app) .toast { bottom: calc(84px + env(safe-area-inset-bottom)); } }
+.calc-tex__topo { display: flex; justify-content: space-between; align-items: start; gap: 8px; }
+.calc-tex__topo .link { font-size: 1.2rem; text-decoration: none; }
+.simulador__fundo { fill: color-mix(in srgb, var(--texto) 78%, var(--fundo)); stroke: none; }
+.tecido__sombra { stroke: color-mix(in srgb, var(--fio) 55%, #000); }
+.tecido__fio { stroke: var(--fio); }
+.tecido__brilho { stroke: color-mix(in srgb, var(--fio) 55%, #fff); opacity: .55; }
+.simulador__regua rect { fill: rgb(255 255 255 / .85); }
+.simulador__regua line { stroke: var(--texto); stroke-width: 2; }
+.simulador__regua text { font-size: 10px; fill: var(--texto); }
+.setup__calc { justify-self: start; }
+.novo-projeto__receita { justify-self: center; }

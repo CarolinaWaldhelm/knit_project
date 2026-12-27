@@ -19,68 +19,43 @@ Diminua 1 pt de cada lado a cada 2 carreiras, 5 vezes.
 Siga reto até medir 58 cm. Arremate todos os pontos.`;
 
 export function NovoProjeto({ avisar }: { avisar: (t: string) => void }) {
-  const [caminho, setCaminho] = useState<'zero' | 'receita'>();
+  const [receita, setReceita] = useState(false);
   return (
     <main className="pagina novo-projeto">
       <header className="topo-simples">
         <a className="voltar" href="#/" aria-label="Voltar">‹</a>
         <h1>Novo projeto</h1>
       </header>
-      {!caminho && (
-        <div className="novo-projeto__caminhos">
-          <button type="button" className="cartao cartao--opcao" onClick={() => setCaminho('zero')}>
-            <strong>Criar do zero</strong>
-            <span>Escolha se a peça é em redondo ou no plano e monte carreira por carreira.</span>
+      {receita ? <DaReceita voltar={() => setReceita(false)} avisar={avisar} /> : (
+        <>
+          <DoZero />
+          <button type="button" className="link novo-projeto__receita" onClick={() => setReceita(true)}>
+            Tem uma receita em texto? Cole aqui e o app monta as peças
           </button>
-          <button type="button" className="cartao cartao--opcao" onClick={() => setCaminho('receita')}>
-            <strong>A partir de uma receita</strong>
-            <span>Cole o texto de uma receita que você já tem: o app monta as peças e adapta para o seu fio e a sua agulha.</span>
-          </button>
-        </div>
+        </>
       )}
-      {caminho === 'zero' && <DoZero voltar={() => setCaminho(undefined)} />}
-      {caminho === 'receita' && <DaReceita voltar={() => setCaminho(undefined)} avisar={avisar} />}
     </main>
   );
 }
 
-function DoZero({ voltar }: { voltar: () => void }) {
+function DoZero() {
   const [nome, setNome] = useState('');
   const [tecnica, setTecnica] = useState<Tecnica>('trico');
-  const [formato, setFormato] = useState<'redondo' | 'plano'>();
   async function criar() {
-    if (!formato) return;
-    const m = projetoDoZero(nome, tecnica, formato);
+    const m = projetoDoZero(nome, tecnica);
     await repositorio.salvar(m);
     irPara({ tela: 'modelo', id: m.id, passo: 'setup' });
   }
   return (
     <section className="cartao">
-      <h2>Do zero</h2>
       <label className="campo">
         <span className="campo__rotulo">Nome do projeto</span>
-        <input type="text" value={nome} placeholder="Ex.: Blusa listrada" onChange={(e) => setNome(e.target.value)} />
+        <input type="text" value={nome} placeholder="Ex.: Blusa listrada" autoFocus onChange={(e) => setNome(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') void criar(); }} />
       </label>
       <Escolha rotulo="Técnica" estilo="segmentado" valor={tecnica} onChange={setTecnica}
         opcoes={[{ valor: 'trico', texto: 'Tricô' }, { valor: 'croche', texto: 'Crochê' }]} />
-      <fieldset className="formatos">
-        <legend className="campo__rotulo">Formato da peça</legend>
-        <button type="button" className={`formato${formato === 'redondo' ? ' is-ativo' : ''}`} aria-pressed={formato === 'redondo'} onClick={() => setFormato('redondo')}>
-          <svg viewBox="0 0 60 60" aria-hidden="true"><ellipse cx="30" cy="12" rx="22" ry="6" /><path d="M8 12v36M52 12v36" /><ellipse cx="30" cy="48" rx="22" ry="6" /></svg>
-          <strong>Em redondo</strong>
-          <span>Agulha circular, sem costura (gorro, corpo inteiro, gola).</span>
-        </button>
-        <button type="button" className={`formato${formato === 'plano' ? ' is-ativo' : ''}`} aria-pressed={formato === 'plano'} onClick={() => setFormato('plano')}>
-          <svg viewBox="0 0 60 60" aria-hidden="true"><rect x="10" y="8" width="40" height="44" rx="2" /></svg>
-          <strong>No plano</strong>
-          <span>Começa de uma base reta, vai e volta (frente, costas, manta, cachecol).</span>
-        </button>
-      </fieldset>
-      <p className="campo__dica">Depois você monta carreira por carreira, do jeito que quiser, e pode acrescentar outras peças.</p>
-      <div className="linha-botoes">
-        <button type="button" className="botao" onClick={voltar}>Voltar</button>
-        <button type="button" className="botao botao--primario" disabled={!formato} onClick={() => void criar()}>Criar projeto</button>
-      </div>
+      <button type="button" className="botao botao--primario" onClick={() => void criar()}>Criar projeto</button>
     </section>
   );
 }

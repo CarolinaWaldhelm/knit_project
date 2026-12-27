@@ -132,15 +132,12 @@ export function adaptacao(m: ModeloReceita): ModeloReceita {
 const CORES_FANTASIA = ['#c77d8f', '#5b8db8', '#7da36b', '#d09a4e', '#8c6bb1', '#4fa3a5'];
 
 /** Projeto em branco com uma primeira peça em redondo ou no plano. */
-export function projetoDoZero(nome: string, tecnica: Tecnica, formato: 'redondo' | 'plano'): ModeloReceita {
+/** Projeto vazio: nome e técnica; as peças (no plano ou em redondo) se criam na aba Peças. */
+export function projetoDoZero(nome: string, tecnica: Tecnica): ModeloReceita {
   let m = novoModelo('livre');
   if (nome.trim()) m.nome = nome.trim();
   m = trocarTecnica(m, tecnica);
-  const p = novaPeca(m, formato === 'redondo' ? 'corpo' : 'branco');
-  p.nome = formato === 'redondo' ? 'Peça em redondo' : 'Peça';
-  p.emRedondo = formato === 'redondo';
-  if (formato === 'redondo') p.vista = 'outra';
-  return { ...m, pecas: [p] };
+  return { ...m, pecas: [] };
 }
 
 /** Pontos e carreiras por cm da amostra principal (sem amostra: undefined). */

@@ -8,7 +8,7 @@ import { Escolha } from './Escolha.tsx';
 type Metodo = 'pesar' | 'enrolar' | 'rotulo';
 
 /** Calculadora de TEX para fios sem rótulo. Nada é salvo: as anotações somem ao sair da página. */
-export function CalculadoraTex() {
+export function CalculadoraTex({ onUsar, onFechar }: { onUsar?: (tex: number) => void; onFechar?: () => void } = {}) {
   const [metodo, setMetodo] = useState<Metodo>('pesar');
   const [metros, setMetros] = useState<number>();
   const [gramas, setGramas] = useState<number>();
@@ -27,7 +27,10 @@ export function CalculadoraTex() {
 
   return (
     <section className="cartao calc-tex" aria-labelledby="titulo-tex">
-      <div><h2 id="titulo-tex">Calculadora de TEX</h2><span className="calc-tex__sub">Descubra a espessura das lãs sem rótulo</span></div>
+      <div className="calc-tex__topo">
+        <div><h2 id="titulo-tex">Calculadora de TEX</h2><span className="calc-tex__sub">Descubra a espessura das lãs sem rótulo</span></div>
+        {onFechar && <button type="button" className="link" onClick={onFechar} aria-label="Fechar a calculadora">✕</button>}
+      </div>
       <Escolha rotulo="Como medir" estilo="segmentado" valor={metodo} onChange={setMetodo} opcoes={[
         { valor: 'pesar', texto: 'Pesar um pedaço' },
         { valor: 'enrolar', texto: 'Enrolar o fio' },
@@ -88,7 +91,12 @@ export function CalculadoraTex() {
             <li>Espessura{seco ? ' (sem umidade)' : ''}: <strong>{CATEGORIAS[(seco ?? r).categoria].nome}</strong> (fio de cerca de {fmt((seco ?? r).diametroMm, 1)} mm)</li>
             <li>Agulha de tricô: {faixa((seco ?? r).agulhaTrico)} · de crochê: {faixa((seco ?? r).agulhaCroche)}</li>
           </ul>
-          <div className="linha-botoes calc-tex__anotar">
+          {onUsar && (
+            <button type="button" className="botao botao--primario" onClick={() => onUsar(Math.round((seco ?? r).tex))}>
+              Usar {fmt(Math.round((seco ?? r).tex), 0)} tex neste projeto{seco ? ' (sem umidade)' : ''}
+            </button>
+          )}
+          {!onUsar && <div className="linha-botoes calc-tex__anotar">
             <label className="campo">
               <span className="campo__rotulo">Anotar para comparar</span>
               <input type="text" value={nome} placeholder="Ex.: lã azul da caixa" onChange={(e) => setNome(e.target.value)} />
@@ -97,7 +105,7 @@ export function CalculadoraTex() {
               setAnotadas((a) => [...a, { nome: nome.trim() || `Lã ${a.length + 1}`, r, seco }]);
               setNome(''); setMetros(undefined); setGramas(undefined); setVoltas(undefined);
             }}>Anotar e medir outra</button>
-          </div>
+          </div>}
         </div>
       ) : (
         <p className="campo__dica">Preencha acima para ver o TEX.</p>
