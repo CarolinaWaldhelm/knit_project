@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 
 export type Passo = 'setup' | 'molde' | 'resumo' | 'pecas' | 'padroes' | 'esquema' | 'tricotar';
-export type Rota = { tela: 'home' } | { tela: 'novo' } | { tela: 'galeria' } | { tela: 'modelo'; id: string; passo: Passo; pecaId?: string };
+export type AbaInicio = 'projetos' | 'padroes' | 'tex';
+export type Rota = { tela: 'home'; aba?: AbaInicio; padraoId?: string } | { tela: 'novo' } | { tela: 'modelo'; id: string; passo: Passo; pecaId?: string };
 
 const PASSOS: Passo[] = ['setup', 'molde', 'resumo', 'pecas', 'padroes', 'esquema', 'tricotar'];
 
@@ -12,14 +13,18 @@ export function lerRota(hash = location.hash): Rota {
     return { tela: 'modelo', id, passo: p, pecaId: p === 'pecas' && pecaId ? decodeURIComponent(pecaId) : undefined };
   }
   if (tela === 'novo') return { tela: 'novo' };
-  if (tela === 'galeria') return { tela: 'galeria' };
-  return { tela: 'home' };
+  if (tela === 'padroes' || tela === 'galeria') return { tela: 'home', aba: 'padroes', padraoId: id ? decodeURIComponent(id) : undefined };
+  if (tela === 'tex') return { tela: 'home', aba: 'tex' };
+  return { tela: 'home', aba: 'projetos' };
 }
 
 export function hrefRota(r: Rota): string {
-  if (r.tela === 'home') return '#/';
+  if (r.tela === 'home') {
+    if (r.aba === 'padroes') return r.padraoId ? `#/padroes/${encodeURIComponent(r.padraoId)}` : '#/padroes';
+    if (r.aba === 'tex') return '#/tex';
+    return '#/';
+  }
   if (r.tela === 'novo') return '#/novo';
-  if (r.tela === 'galeria') return '#/galeria';
   return `#/modelo/${r.id}/${r.passo}${r.pecaId ? `/${encodeURIComponent(r.pecaId)}` : ''}`;
 }
 

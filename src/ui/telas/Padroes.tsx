@@ -24,10 +24,12 @@ function useGauge(m: ModeloReceita) {
 }
 
 /** Miniatura do padrão (células na proporção do ponto). */
-export function MiniPadrao({ modelo: m, pd, largura = 72 }: { modelo: ModeloReceita; pd: Padrao; largura?: number }) {
+export function MiniPadrao({ modelo: m, pd, largura = 72, alturaMax }: { modelo: ModeloReceita; pd: Padrao; largura?: number; alturaMax?: number }) {
   const g = useGauge(m);
   const prop = g ? g.ptsPorCm / g.carrPorCm : 0.7;
-  const t = largura / Math.max(1, pd.colunas);
+  let t = largura / Math.max(1, pd.colunas);
+  if (alturaMax && pd.linhas * t * prop > alturaMax) t = alturaMax / (pd.linhas * prop);
+  largura = t * pd.colunas;
   return (
     <svg width={largura} height={Math.max(8, pd.linhas * t * prop)} className="mini-padrao" aria-hidden="true">
       {pd.celulas.map((v, i) => {
@@ -39,99 +41,8 @@ export function MiniPadrao({ modelo: m, pd, largura = 72 }: { modelo: ModeloRece
   );
 }
 
-/** Criar e desenhar padrões (a galeria usa esta tela; o projeto também, para editar um desenho). */
-export function Padroes({ modelo: m, ed, avisar, galeria }: { modelo: ModeloReceita; ed: Editor; avisar: (t: string) => void; galeria?: boolean }) {
-  const { atualizar } = ed;
-  // Área de transferência: vale entre os padrões deste projeto.
-  const [prancheta, setPrancheta] = useState<Bloco>();
-  const g = useGauge(m);
-  const lista = m.padroes ?? [];
-  const [editando, setEditando] = useState<string | undefined>(lista[0]?.id);
-  const [nome, setNome] = useState('');
-  const [lcm, setLcm] = useState<number | undefined>(5);
-  const [acm, setAcm] = useState<number | undefined>(5);
-  const [cols, setCols] = useState<number>();
-  const [lins, setLins] = useState<number>();
-  const ptsNovo = g && lcm ? Math.max(1, Math.round(lcm * g.ptsPorCm)) : cols;
-  const carrNovo = g && acm ? Math.max(1, Math.round(acm * g.carrPorCm)) : lins;
-
-  function criar() {
-    if (!ptsNovo || !carrNovo) return;
-    const pd: Padrao = {
-      id: novoId(), nome: nome.trim() || `Padrão ${lista.length + 1}`,
-      colunas: Math.min(MAX, ptsNovo), linhas: Math.min(MAX, carrNovo), celulas: Array(Math.min(MAX, ptsNovo) * Math.min(MAX, carrNovo)).fill(''),
-      larguraCm: g ? lcm : undefined, alturaCm: g ? acm : undefined,
-    };
-    atualizar((x) => ({ ...x, padroes: [...(x.padroes ?? []), pd] }));
-    setEditando(pd.id);
-    setNome('');
-    avisar(`${pd.nome}: ${pd.colunas} pts × ${pd.linhas} carr`);
-  }
-
-  const atual = lista.find((p) => p.id === editando);
-  return (
-    <div className="setup">
-      <section className="cartao">
-        <h2>{galeria ? 'Seus padrões' : 'Padrões'}</h2>
-        <p className="descricao">
-          {galeria
-            ? 'Sempre que tiver uma ideia, crie aqui: desenhe o motivo ponto a ponto (bolinhas, corações, peixes) com as cores ou pontos fantasia abaixo. Depois, em qualquer projeto, na aba Padrões, é só trazer da galeria e aplicar numa peça.'
-            : 'Desenhe um motivo ponto a ponto com as cores ou pontos fantasia abaixo.'}
-        </p>
-        {galeria && <AmostraReferencia modelo={m} atualizar={atualizar} />}
-        {lista.length > 0 && (
-          <ul className="lista-padroes">
-            {lista.map((pd) => (
-              <li key={pd.id} className={pd.id === editando ? 'is-ativo' : ''}>
-                <button type="button" className="lista-padroes__abrir" onClick={() => setEditando(pd.id)}>
-                  <MiniPadrao modelo={m} pd={pd} />
-                  <span>
-                    <strong>{pd.nome}</strong>
-                    <small>{pd.colunas} pts × {pd.linhas} carr{g && ` · ${fmt(pd.colunas / g.ptsPorCm)} × ${fmt(pd.linhas / g.carrPorCm)} cm`}</small>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <fieldset className="ajuste">
-          <legend className="campo__rotulo">Novo padrão</legend>
-          <label className="campo">
-            <span className="campo__rotulo">Nome</span>
-            <input type="text" value={nome} placeholder="Ex.: Bolinhas" onChange={(e) => setNome(e.target.value)} />
-          </label>
-          {g ? (
-            <div className="grade-2">
-              <CampoNumero rotulo="Largura" unidade="cm" min={0.1} valor={lcm} onChange={setLcm} dica={ptsNovo ? `= ${ptsNovo} pts` : undefined} />
-              <CampoNumero rotulo="Altura" unidade="cm" min={0.1} valor={acm} onChange={setAcm} dica={carrNovo ? `= ${carrNovo} carr` : undefined} />
-            </div>
-          ) : (
-            <>
-              <p className="descricao">{galeria ? 'Sem amostra de referência, informe direto em pontos e carreiras.' : 'Sem amostra no Setup, informe direto em pontos e carreiras.'}</p>
-              <div className="grade-2">
-                <CampoNumero rotulo="Pontos" inteiro min={1} valor={cols} onChange={setCols} />
-                <CampoNumero rotulo="Carreiras" inteiro min={1} valor={lins} onChange={setLins} />
-              </div>
-            </>
-          )}
-          {(ptsNovo ?? 0) > MAX || (carrNovo ?? 0) > MAX ? <p className="aviso aviso--atencao">O desenho vai até {MAX} × {MAX} pontos; o resto é cortado.</p> : null}
-          <button type="button" className="botao botao--primario" disabled={!ptsNovo || !carrNovo} onClick={criar}>Criar padrão</button>
-        </fieldset>
-      </section>
-
-      {atual && <EditorPadrao key={atual.id} modelo={m} pd={atual} ed={ed} avisar={avisar} prancheta={prancheta} setPrancheta={setPrancheta}
-        onApagar={() => setEditando(undefined)} />}
-
-      {!galeria && <DeOutrosProjetos modelo={m} atualizar={atualizar} avisar={avisar} onUsar={setEditando} />}
-
-      <Fantasias modelo={m} atualizar={atualizar} />
-    </div>
-  );
-}
-
-
 /** Na galeria: amostra só para converter cm em pontos ao criar um padrão. */
-function AmostraReferencia({ modelo: m, atualizar }: { modelo: ModeloReceita; atualizar: Atualizar }) {
+export function AmostraReferencia({ modelo: m, atualizar }: { modelo: ModeloReceita; atualizar: Atualizar }) {
   const a = m.amostras[0];
   const set = (k: 'pontos' | 'carreiras', v?: number) =>
     atualizar((x) => ({ ...x, amostras: x.amostras.map((y, i) => (i === 0 ? { ...y, larguraCm: 10, alturaCm: 10, [k]: v ?? 0 } : y)) }));
@@ -188,7 +99,7 @@ export function PadroesDoProjeto({ modelo: m, ed, avisar }: { modelo: ModeloRece
       <section className="cartao">
         <h2>Padrões deste projeto</h2>
         {lista.length === 0 ? (
-          <p className="descricao">Nenhum padrão ainda. Traga um da sua galeria abaixo, ou <a href="#/galeria">crie um na galeria</a>.</p>
+          <p className="descricao">Nenhum padrão ainda. Traga um da sua galeria abaixo, ou <a href="#/padroes">crie um na aba Padrões</a> da tela inicial.</p>
         ) : (
           <ul className="lista-padroes">
             {lista.map((pd) => (
@@ -235,9 +146,9 @@ export function PadroesDoProjeto({ modelo: m, ed, avisar }: { modelo: ModeloRece
 
       <section className="cartao">
         <h2>Trazer da galeria</h2>
-        <p className="descricao">Seus padrões ficam na <a href="#/galeria">galeria</a>, na tela inicial. Traga uma cópia para este projeto (com as cores que ele usa).</p>
+        <p className="descricao">Seus padrões ficam na aba <a href="#/padroes">Padrões</a> da tela inicial. Traga uma cópia para este projeto (com as cores que ele usa).</p>
         {!galeria || (galeria.padroes ?? []).length === 0 ? (
-          <p className="descricao">A galeria ainda está vazia. <a href="#/galeria">Criar um padrão na galeria</a></p>
+          <p className="descricao">A galeria ainda está vazia. <a href="#/padroes">Criar um padrão</a></p>
         ) : daGaleria.length === 0 ? (
           <p className="descricao">Todos os padrões da galeria já estão neste projeto.</p>
         ) : (
@@ -361,7 +272,7 @@ function AplicarNaPeca({ modelo: m, atualizar, avisar }: { modelo: ModeloReceita
 type Modo = 'pintar' | 'selecionar' | 'colar';
 type Ancora = Parameters<typeof redimensionar>[3];
 
-function EditorPadrao({ modelo: m, pd, ed, avisar, onApagar, prancheta, setPrancheta }: {
+export function EditorPadrao({ modelo: m, pd, ed, avisar, onApagar, prancheta, setPrancheta }: {
   modelo: ModeloReceita; pd: Padrao; ed: Editor; avisar: (t: string) => void; onApagar: () => void;
   prancheta?: Bloco; setPrancheta: (b?: Bloco) => void;
 }) {

@@ -26,8 +26,8 @@ export function CalculadoraTex() {
   const texto = (x: ResultadoTex) => (x.exato ? fmt(x.tex, 0) : `≈ ${fmt(Math.round(x.tex / 10) * 10, 0)}`);
 
   return (
-    <details className="cartao calc-tex">
-      <summary><h2>Calculadora de TEX</h2><span className="calc-tex__sub">Descubra a espessura das lãs sem rótulo</span></summary>
+    <section className="cartao calc-tex" aria-labelledby="titulo-tex">
+      <div><h2 id="titulo-tex">Calculadora de TEX</h2><span className="calc-tex__sub">Descubra a espessura das lãs sem rótulo</span></div>
       <Escolha rotulo="Como medir" estilo="segmentado" valor={metodo} onChange={setMetodo} opcoes={[
         { valor: 'pesar', texto: 'Pesar um pedaço' },
         { valor: 'enrolar', texto: 'Enrolar o fio' },
@@ -124,6 +124,6 @@ export function CalculadoraTex() {
           <p className="campo__dica">As anotações não são salvas: somem ao sair ou recarregar a página. Anote o TEX na etiqueta das suas lãs.</p>
         </>
       )}
-    </details>
+    </section>
   );
 }

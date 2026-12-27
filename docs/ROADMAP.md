@@ -58,6 +58,7 @@ derivadoDe: { modeloId, nome, em }                            ← adaptação
   (adaptar: larguras pela proporção de pontos, alturas em cm, diminuições redistribuídas na mesma altura) e
   `equivalencias` compara as amostras, sugere agulha e estima novelos. O texto fica em `receitaOriginal` para
   recalcular depois (aba Setup).
+- **Tela inicial em abas**: Projetos (`#/`), Padrões (`#/padroes`, abre um desenho em `#/padroes/<id>`; `#/galeria` ainda funciona) e TEX (`#/tex`). Conta, status da nuvem e backup ficam num botão no canto; as ações de cada projeto, num menu ⋯.
 - **Galeria de padrões** (`#/galeria`): registro especial da conta (`galeria: true`, sincroniza como os projetos e não
   aparece na lista). A aba Padrões do projeto traz da galeria (cópia com as cores, `origemId`) e aplica numa peça com
   prévia (peça inteira, sem a barra ou por carreiras).
