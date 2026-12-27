@@ -583,3 +583,5 @@ a.botao { text-decoration: none; }
 .passo.is-bloqueado { opacity: .4; cursor: not-allowed; }
 /* iPhone e iPad dão zoom (e mexem na tela) em campos com letra menor que 16px. */
 input, select, textarea { font-size: max(16px, 1em); }
+.tc__ver-todas { justify-self: start; margin: 6px 0; font-weight: 600; }
+.grade__tela { margin: 0 auto; }

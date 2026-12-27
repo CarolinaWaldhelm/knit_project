@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type PointerEvent } from 'react';
 import { celula, colunaMeio, infoPonto, type LinhaCompilada, type PecaCompilada } from '../../core/livre.ts';
 import type { ModeloReceita } from '../../core/modelo.ts';
+import { fmt } from '../../core/calculos.ts';
 
 /** Seleção em coordenadas da grade: colunas 0.., carreiras 1.. */
 export interface Selecao { c0: number; c1: number; r0: number; r1: number }
@@ -8,6 +9,13 @@ export interface Selecao { c0: number; c1: number; r0: number; r1: number }
 const MARGEM_ESQ = 34;
 const MARGEM_DIR = 18;
 const MARGEM_BAIXO = 18;
+
+/** Espaço em volta da peça: com as medidas, a peça fica solta no meio, como numa mesa. */
+export function margensGrade(cotas?: boolean | 'compacto') {
+  return cotas
+    ? { esq: MARGEM_ESQ + 10, dir: cotas === 'compacto' ? 116 : 160, topo: 40, baixo: MARGEM_BAIXO + 40 }
+    : { esq: MARGEM_ESQ, dir: MARGEM_DIR, topo: 0, baixo: MARGEM_BAIXO };
+}
 
 function cores() {
   const s = getComputedStyle(document.documentElement);
@@ -31,6 +39,8 @@ export function Grade(props: {
   destaque?: number;
   /** Arrastar seleciona (true) ou rola a página (false, para telas de toque). */
   selecionar?: boolean;
+  /** Desenhar as medidas (largura, altura e a cada diminuição/aumento) em volta da peça. */
+  cotas?: boolean | 'compacto';
 }) {
   const { modelo: m, c, tamanho: T, selecao, destaque } = props;
   const base = useRef<HTMLCanvasElement>(null);
@@ -38,11 +48,13 @@ export function Grade(props: {
   const caixa = useRef<HTMLDivElement>(null);
   const N = c.linhas.length;
   const sobe = c.peca.direcao === 'baixo_para_cima';
-  const larg = MARGEM_ESQ + c.colunas * T + MARGEM_DIR;
-  const alt = N * T + MARGEM_BAIXO;
+  const M = margensGrade(props.cotas);
+  const MARGEM_ESQ = M.esq, TOPO = M.topo;
+  const larg = M.esq + c.colunas * T + M.dir;
+  const alt = TOPO + N * T + M.baixo;
   const maior = Math.max(larg, alt);
   const dpr = Math.min(window.devicePixelRatio || 1, 2, 16000 / Math.max(1, maior));
-  const yDe = (n: number) => (sobe ? (N - n) * T : (n - 1) * T);
+  const yDe = (n: number) => TOPO + (sobe ? (N - n) * T : (n - 1) * T);
 
   function preparar(cv: HTMLCanvasElement) {
     cv.width = Math.round(larg * dpr);
@@ -100,7 +112,7 @@ export function Grade(props: {
         ctx.stroke();
       }
       // Linha forte onde muda o bloco.
-      if (blocoAnterior && l.blocoId !== blocoAnterior) {
+      if (blocoAnterior && l.blocoId !== blocoAnterior && T >= 10) {
         ctx.strokeStyle = k.suave;
         ctx.lineWidth = 2;
         const yb = sobe ? y + T : y;
@@ -116,7 +128,7 @@ export function Grade(props: {
       if (l.eventos.length) {
         const dim = l.eventos.some((e) => e.tipo === 'diminuicao');
         ctx.fillStyle = dim ? k.erro : k.info;
-        ctx.fillText(dim ? '▼' : '▲', MARGEM_ESQ + c.colunas * T + MARGEM_DIR / 2, y + T / 2);
+        ctx.fillText(dim ? '▼' : '▲', MARGEM_ESQ + c.colunas * T + 9, y + T / 2);
       }
     }
     // Frente aberta: onde a peça se divide em duas metades.
@@ -125,17 +137,18 @@ export function Grade(props: {
       ctx.strokeStyle = k.primaria;
       ctx.lineWidth = 2.5;
       ctx.setLineDash([6, 4]);
-      ctx.beginPath(); ctx.moveTo(xm, 0); ctx.lineTo(xm, N * T); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(xm, TOPO); ctx.lineTo(xm, TOPO + N * T); ctx.stroke();
       ctx.setLineDash([]);
     }
     // Numeração das colunas embaixo.
     ctx.fillStyle = k.suave;
     const passoCol = T >= 14 ? 5 : T >= 6 ? 10 : 20;
     for (let col = 0; col < c.colunas; col++) {
-      if ((col + 1) % passoCol === 0 || col === 0) ctx.fillText(String(col + 1), MARGEM_ESQ + col * T + T / 2, N * T + MARGEM_BAIXO / 2);
+      if ((col + 1) % passoCol === 0 || col === 0) ctx.fillText(String(col + 1), MARGEM_ESQ + col * T + T / 2, TOPO + N * T + MARGEM_BAIXO / 2);
     }
+    if (props.cotas) desenharCotas(ctx, c, T, MARGEM_ESQ, TOPO, yDe, k, props.cotas === 'compacto');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [c, m.fantasias, T, dpr]);
+  }, [c, m.fantasias, T, dpr, props.cotas]);
 
   // Seleção e destaque numa camada por cima (redesenha a cada movimento).
   useLayoutEffect(() => {
@@ -179,7 +192,7 @@ export function Grade(props: {
   const ponto = (e: PointerEvent) => {
     const r = (e.target as HTMLElement).getBoundingClientRect();
     const x = e.clientX - r.left - MARGEM_ESQ;
-    const y = e.clientY - r.top;
+    const y = e.clientY - r.top - TOPO;
     const col = Math.min(c.colunas - 1, Math.max(0, Math.floor(x / T)));
     const i = Math.min(N - 1, Math.max(0, Math.floor(y / T)));
     return { col, n: sobe ? N - i : i + 1 };
@@ -210,6 +223,89 @@ export function Grade(props: {
       </div>
     </div>
   );
+}
+
+/** Medidas desenhadas em volta da peça. */
+function desenharCotas(ctx: CanvasRenderingContext2D, c: PecaCompilada, T: number, E: number, TOPO: number,
+  yDe: (n: number) => number, k: ReturnType<typeof cores>, compacto: boolean) {
+  const fs = compacto ? 10 : 11;
+  const N = c.linhas.length;
+  const g = c.gauge;
+  const sobe = c.peca.direcao === 'baixo_para_cima';
+  const cm = (pts: number) => (g ? ` · ${fmt(pts / g.ptsPorCm)} cm` : '');
+  const direita = E + c.colunas * T;
+  ctx.save();
+  ctx.font = `600 ${fs}px system-ui, sans-serif`;
+  ctx.textBaseline = 'middle';
+  ctx.strokeStyle = k.suave;
+  ctx.fillStyle = k.texto;
+  ctx.lineWidth = 1;
+  const seta = (x1: number, y1: number, x2: number, y2: number) => {
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    // marcas nas pontas
+    const vert = x1 === x2;
+    for (const [x, y] of [[x1, y1], [x2, y2]] as const) {
+      ctx.beginPath();
+      if (vert) { ctx.moveTo(x - 4, y); ctx.lineTo(x + 4, y); } else { ctx.moveTo(x, y - 4); ctx.lineTo(x, y + 4); }
+      ctx.stroke();
+    }
+  };
+  const etiqueta = (t: string, x: number, y: number, alinhar: CanvasTextAlign) => {
+    ctx.textAlign = alinhar;
+    const w = ctx.measureText(t).width;
+    const x0 = alinhar === 'center' ? x - w / 2 : alinhar === 'right' ? x - w : x;
+    ctx.fillStyle = k.fundo; ctx.fillRect(x0 - 3, y - 7, w + 6, 14);
+    ctx.fillStyle = k.texto; ctx.fillText(t, x, y);
+  };
+  // Largura embaixo e em cima.
+  const linhaDe = (n: number) => c.linhas[n - 1];
+  const nBaixo = sobe ? 1 : N, nCima = sobe ? N : 1;
+  const lb = linhaDe(nBaixo), lc = linhaDe(nCima);
+  const yb = TOPO + N * T + MARGEM_BAIXO + 16;
+  seta(E + lb.esq * T, yb, E + (lb.esq + lb.depois) * T, yb);
+  etiqueta(`${lb.depois} pts${cm(lb.depois)}`, E + (lb.esq + lb.depois / 2) * T, yb, 'center');
+  if (lc.depois !== lb.depois) {
+    const yc = TOPO - 16;
+    seta(E + lc.esq * T, yc, E + (lc.esq + lc.depois) * T, yc);
+    etiqueta(`${lc.depois} pts${cm(lc.depois)}`, E + (lc.esq + lc.depois / 2) * T, yc, 'center');
+  }
+  // Altura total, na ponta direita.
+  const xa = direita + (compacto ? 104 : 146);
+  seta(xa, TOPO, xa, TOPO + N * T);
+  ctx.save();
+  ctx.translate(xa - 8, TOPO + (N * T) / 2);
+  ctx.rotate(-Math.PI / 2);
+  etiqueta(`${N} carr${g ? ` · ${fmt(c.alturaCm)} cm` : ''}`, 0, 0, 'center');
+  ctx.restore();
+  // Largura e altura a cada diminuição/aumento (e no fim de cada trecho reto).
+  let ultimoY = -Infinity;
+  const grupos = c.grupos;
+  const marcar = grupos.filter((gc, i) => {
+    const gr = c.peca.carreiras.find((x) => x.id === gc.grupoId);
+    const muda = !!(gr?.diminuir?.length || gr?.aumentar?.length);
+    const proximoMuda = i < grupos.length - 1 && grupos[i + 1].pontosFim !== gc.pontosFim;
+    return i === grupos.length - 1 || muda && !proximoMuda || !muda && proximoMuda;
+  });
+  const ordem = sobe ? [...marcar].reverse() : marcar; // de cima para baixo no desenho
+  const ys = ordem.map((gc) => (sobe ? yDe(gc.ate) : yDe(gc.ate) + T));
+  ordem.forEach((gc, i) => {
+    const y = ys[i];
+    if (y - ultimoY < 28 && i > 0) return;
+    ultimoY = y;
+    const l = linhaDe(gc.ate);
+    const xBorda = E + (l.esq + l.depois) * T;
+    ctx.setLineDash([2, 3]);
+    ctx.beginPath(); ctx.moveTo(xBorda + 2, y); ctx.lineTo(direita + (compacto ? 14 : 20), y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = k.texto;
+    ctx.font = `600 ${fs}px system-ui, sans-serif`;
+    ctx.fillText(`${gc.pontosFim} pts${cm(gc.pontosFim)}`, direita + (compacto ? 16 : 24), y - 6);
+    ctx.fillStyle = k.suave;
+    ctx.font = `${fs}px system-ui, sans-serif`;
+    ctx.fillText(g ? `carr ${gc.ate} · ${fmt(gc.alturaAcumCm ?? 0)} cm` : `carr ${gc.ate}`, direita + (compacto ? 16 : 24), y + 7);
+  });
+  ctx.restore();
 }
 
 /** Legenda dos símbolos usados na peça. */

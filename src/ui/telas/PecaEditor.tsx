@@ -9,7 +9,7 @@ import { novoId } from '../../storage/indexeddb.ts';
 import { Avisos } from '../componentes/Avisos.tsx';
 import { CampoNumero } from '../componentes/CampoNumero.tsx';
 import { Escolha } from '../componentes/Escolha.tsx';
-import { Grade, LegendaGrade, type Selecao } from '../componentes/Grade.tsx';
+import { Grade, LegendaGrade, margensGrade, type Selecao } from '../componentes/Grade.tsx';
 import { hrefRota } from '../rotas.ts';
 import type { useModelo } from '../useModelo.ts';
 import { vistaDaPeca } from './Pecas.tsx';
@@ -17,6 +17,9 @@ import { lerGaleria } from '../galeria.ts';
 import { pontosDaGaleria } from './GaleriaPontos.tsx';
 
 type Editor = ReturnType<typeof useModelo>;
+
+/** Quantas linhas de carreiras aparecem de uma vez. */
+const VISIVEIS = 5;
 
 
 /** Campo de posições ("2, 9"): guarda o texto enquanto a pessoa digita. */
@@ -260,6 +263,8 @@ export function PecaEditor({ modelo: m, pecaId, ed, avisar }: { modelo: ModeloRe
   const [sel, setSel] = useState<Selecao>();
   const caixaGrade = useRef<HTMLDivElement>(null);
   const larguraGrade = useLargura(caixaGrade);
+  // A lista mostra só as últimas linhas, para a grade continuar à vista.
+  const [verTodas, setVerTodas] = useState(false);
   // Altura fixa (da tela inteira): o teclado abrindo não muda o tamanho da grade.
   const [alturaTela] = useState(() => (typeof window === 'undefined' ? 700 : Math.max(screen.height, window.innerHeight) * 0.6));
   // Pontos fantasia da galeria da conta: aparecem na lista e entram no projeto quando usados.
@@ -275,8 +280,10 @@ export function PecaEditor({ modelo: m, pecaId, ed, avisar }: { modelo: ModeloRe
     );
   }
 
+  const compacto = larguraGrade < 600;
+  const MG = margensGrade(compacto ? 'compacto' : true);
   // Tamanho padrão: a peça inteira cabe na largura e na altura da tela.
-  const caber = Math.max(2, Math.min(24, Math.floor(Math.min((larguraGrade - 64) / Math.max(1, c.colunas), (alturaTela - 30) / Math.max(1, c.linhas.length)))));
+  const caber = Math.max(1, Math.min(24, Math.floor(10 * Math.min((larguraGrade - 26 - MG.esq - MG.dir) / Math.max(1, c.colunas), (alturaTela - MG.topo - MG.baixo) / Math.max(1, c.linhas.length))) / 10));
   const T = tam ?? caber;
   const g = c.gauge;
   const f = fatorDeitada(c);
@@ -291,6 +298,7 @@ export function PecaEditor({ modelo: m, pecaId, ed, avisar }: { modelo: ModeloRe
   const daGaleria = galeria.filter((q) => q.nome.trim() && !nomes.has(q.nome.trim().toLowerCase()))
     .map((q) => ({ id: GAL + q.id, nome: q.nome }));
   const opcoesTrecho = [...PONTOS_LIVRE[m.tecnica].filter((p) => p.id !== 'liga'), ...doProjeto, ...daGaleria];
+  const ocultas = verTodas ? 0 : Math.max(0, peca.carreiras.length - VISIVEIS);
   const fimTotal = c.grupos.length ? c.grupos[c.grupos.length - 1].pontosFim : undefined;
 
   const mover = (i: number, d: -1 | 1) => setPeca((p) => {
@@ -363,8 +371,13 @@ export function PecaEditor({ modelo: m, pecaId, ed, avisar }: { modelo: ModeloRe
         <section className="cartao">
           <h2>Carreiras</h2>
           <CabecalhoCarreiras />
+          {ocultas > 0 && (
+            <button type="button" className="link tc__ver-todas" onClick={() => setVerTodas(true)}>
+              Ver todas as linhas ({ocultas} {ocultas === 1 ? 'escondida' : 'escondidas'})
+            </button>
+          )}
           <ol className="tc">
-            {peca.carreiras.map((gr, i) => {
+            {peca.carreiras.map((gr, i) => i < ocultas ? null : (() => {
               const gc = c.grupos.find((x) => x.grupoId === gr.id);
               const lado = gc && gc.de === gc.ate && !peca.emRedondo ? (c.linhas[gc.de - 1]?.lado === 'avesso' ? 'avesso' : 'lado direito') : undefined;
               return (
@@ -381,8 +394,11 @@ export function PecaEditor({ modelo: m, pecaId, ed, avisar }: { modelo: ModeloRe
                   onRemover={() => setPeca((p) => ({ ...p, carreiras: p.carreiras.filter((x) => x.id !== gr.id) }))}
                   onVer={() => gc && verGrupo(gc)} />
               );
-            })}
+            })())}
           </ol>
+          {verTodas && peca.carreiras.length > VISIVEIS && (
+            <button type="button" className="link tc__ver-todas" onClick={() => setVerTodas(false)}>Mostrar só as últimas {VISIVEIS}</button>
+          )}
           <div className="linha-botoes">
             <button type="button" className="botao" onClick={() => adicionar('reta')}>+ Carreira</button>
             <button type="button" className="botao" onClick={() => adicionar('diminuir')}>+ Carreira com diminuição</button>
@@ -409,13 +425,13 @@ export function PecaEditor({ modelo: m, pecaId, ed, avisar }: { modelo: ModeloRe
           <div className="grade-ferramentas">
             <h2>Grade <span className="descricao">{c.linhas.length} carr</span></h2>
             <div className="linha-botoes">
-              <button type="button" className="botao botao--pequeno" aria-label="Diminuir" onClick={() => setTam(Math.max(2, T - 2))}>−</button>
-              <button type="button" className="botao botao--pequeno" aria-label="Aumentar" onClick={() => setTam(Math.min(36, T + 2))}>+</button>
+              <button type="button" className="botao botao--pequeno" aria-label="Diminuir" onClick={() => setTam(Math.max(1, T <= 4 ? T - 1 : T - 2))}>−</button>
+              <button type="button" className="botao botao--pequeno" aria-label="Aumentar" onClick={() => setTam(Math.min(36, T < 4 ? Math.floor(T) + 1 : T + 2))}>+</button>
               <button type="button" className="botao botao--pequeno" disabled={tam === undefined} onClick={() => setTam(undefined)}>Tamanho padrão</button>
             </div>
           </div>
           {c.linhas.length > 0
-            ? <><Grade modelo={m} c={c} tamanho={T} selecao={sel} onSelecao={setSel} selecionar={false} /><LegendaGrade modelo={m} c={c} /></>
+            ? <><Grade modelo={m} c={c} tamanho={T} selecao={sel} onSelecao={setSel} selecionar={false} cotas={compacto ? 'compacto' : true} /><LegendaGrade modelo={m} c={c} /></>
             : <p className="descricao">A grade aparece aqui quando você adicionar a primeira carreira.</p>}
         </section>
       </div>
