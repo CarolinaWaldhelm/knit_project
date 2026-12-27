@@ -365,7 +365,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .tc__grupo { border-bottom: 1px solid var(--borda); }
 .tc__grupo--difere { background: color-mix(in srgb, var(--atencao, #c98a00) 8%, transparent); }
 .tc__linha { display: grid; gap: 4px 6px; align-items: center; padding: 4px 0;
-  grid-template-columns: 58px minmax(110px, 1.6fr) 62px 54px minmax(60px, 1fr) minmax(60px, 1fr) 74px 80px 124px; }
+  grid-template-columns: 112px minmax(110px, 1.6fr) 70px minmax(60px, 1fr) minmax(60px, 1fr) 74px 80px 124px; }
 .tc__cabecalho { font-size: .74rem; font-weight: 600; color: var(--suave); border-bottom: 2px solid var(--borda); padding: 2px 0; line-height: 1.15; }
 .tc__linha .campo { gap: 0; }
 .tc__linha .campo__caixa input, .tc__linha select, .tc__linha input[type="text"] {
@@ -384,7 +384,8 @@ button, input, textarea { font: inherit; color: inherit; }
 @media (max-width: 759px) {
   .tc__cabecalho { display: none; }
   .tc__linha { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 6px 0; }
-  .tc__ponto { grid-column: 2 / -1; }
+  .tc__faixa { grid-column: 1 / 3; }
+  .tc__ponto { grid-column: 3 / -1; }
   .tc__cel[data-rot]::before { content: attr(data-rot); display: block; font-size: .68rem; color: var(--suave); font-weight: 600; line-height: 1.2; }
   .tc__ponto::before, .tc__res::before { display: none !important; }
   /* resultado numa linha só, ao lado dos botões */
@@ -576,3 +577,6 @@ a.botao { text-decoration: none; }
 .editar-ponto { max-width: 560px; }
 .editar-ponto .fantasia__linha { align-items: end; }
 .fantasia__simbolo--grande { width: 56px; height: 56px; font-size: 1.4rem; }
+.tc__de-ate { display: flex; align-items: center; gap: 6px; }
+.tc__de-ate .campo { width: 64px; flex: none; }
+.tc__de-ate > span { color: var(--suave); font-size: .85rem; }

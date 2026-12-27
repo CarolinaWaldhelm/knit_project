@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
 import { nuvemConfigurada } from '../../config.ts';
 import { derivar } from '../derivados.ts';
 import { useEstadoSync } from '../sessao.ts';
@@ -33,6 +33,17 @@ export function ModeloLayout({ id, passo, pecaId, avisar }: { id: string; passo:
   const { modelo, estado, atualizar } = ed;
   const d = useMemo(() => (modelo ? derivar(modelo) : undefined), [modelo]);
   const sync = useEstadoSync();
+  // No celular as abas deslizam: mostra a aba atual mexendo só na rolagem da barra, nunca na da página.
+  const navPassos = useRef<HTMLElement>(null);
+  const carregado = !!modelo;
+  useEffect(() => {
+    const nav = navPassos.current;
+    const ativo = nav?.querySelector<HTMLElement>('.passo.is-ativo');
+    if (!nav || !ativo) return;
+    const esq = ativo.offsetLeft - nav.offsetLeft, dir = esq + ativo.offsetWidth;
+    if (esq < nav.scrollLeft) nav.scrollLeft = esq - 8;
+    else if (dir > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = dir - nav.clientWidth + 8;
+  }, [passo, carregado]);
   // Com a nuvem ligada, "Salvo" diz onde: na conta ou só no aparelho (sem conexão).
   const textoEstado = estado !== 'salvo' || !nuvemConfigurada ? ESTADO[estado]
     : sync.fase === 'ok' && sync.pendentes === 0 ? 'Salvo na nuvem'
@@ -65,10 +76,9 @@ export function ModeloLayout({ id, passo, pecaId, avisar }: { id: string; passo:
             onBlur={(e) => { if (!e.target.value.trim()) atualizar((m) => ({ ...m, nome: 'Modelo sem nome' })); }} />
           <span className={`estado-salvo estado-salvo--${estado}`} aria-live="polite">{textoEstado}</span>
         </div>
-        <nav className="passos" aria-label="Etapas" style={{ '--n': PASSOS.length } as CSSProperties}>
+        <nav className="passos" ref={navPassos} aria-label="Etapas" style={{ '--n': PASSOS.length } as CSSProperties}>
           {PASSOS.map((p, n) => (
             <a key={p.id} href={`#/modelo/${id}/${p.id}`} className={`passo${p.id === atual ? ' is-ativo' : ''}`}
-              ref={p.id === atual ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined}
               aria-current={p.id === atual ? 'step' : undefined}>
               <span className="passo__n">{n + 1}</span>{p.texto}
             </a>

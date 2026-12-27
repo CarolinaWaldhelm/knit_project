@@ -14,6 +14,11 @@ import { hrefRota, irPara } from '../rotas.ts';
 type Atualizar = (f: (m: ModeloReceita) => ModeloReceita) => void;
 
 /** Frente, costas e manga mudam o desenho do esquema; pelo nome dá para saber. */
+export function vistaDaPeca(nome: string, emRedondo: boolean): VistaPeca {
+  const v = vistaPeloNome(nome);
+  return emRedondo && (v === 'frente' || v === 'costas') ? 'corpo' : v;
+}
+
 function vistaPeloNome(nome: string): VistaPeca {
   const n = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   if (/\bmanga/.test(n)) return 'manga';
@@ -34,7 +39,7 @@ export function Pecas({ modelo: m, atualizar, avisar }: { modelo: ModeloReceita;
   function adicionar() {
     const nome = nomeNova.trim();
     if (!nome) return;
-    const p = { ...novaPeca(m, 'branco'), nome, vista: vistaPeloNome(nome) };
+    const p = { ...novaPeca(m, 'branco'), nome, vista: vistaPeloNome(nome), carreiras: [] };
     atualizar((x) => ({ ...x, pecas: [...(x.pecas ?? []), p] }));
     setNomeNova('');
     irPara({ tela: 'modelo', id: m.id, passo: 'pecas', pecaId: p.id });
