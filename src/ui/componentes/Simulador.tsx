@@ -11,15 +11,6 @@ const ROTULO: Record<ClasseCaimento, string> = {
   solto: 'Solto / fluido',
   esburacado: 'Esburacado',
 };
-const EXPLICA: Record<ClasseCaimento, string> = {
-  duro: 'Tecido rígido e pesado. Experimente uma agulha maior.',
-  firme: 'Tecido encorpado, bom para bolsas, almofadas e peças estruturadas.',
-  equilibrado: 'Boa relação entre fio, agulha e ponto.',
-  solto: 'Tecido macio, com caimento. Bom para xales e peças fluidas.',
-  esburacado: 'Os pontos tendem a abrir. Experimente uma agulha menor.',
-};
-const FONTE = { amostra: 'pela sua amostra', estimativa: 'estimado pelo fio e agulha', indisponivel: '' };
-const CONF = { alta: 'alta', media: 'média', baixa: 'baixa', nenhuma: '' };
 const ESCALA: ClasseCaimento[] = ['duro', 'firme', 'equilibrado', 'solto', 'esburacado'];
 
 /** Medidas reais do tecido para desenhar em escala (mm). */
@@ -131,7 +122,7 @@ function Desenho({ t, tecnica }: { t: Tecido; tecnica: Tecnica }) {
 }
 
 export function Simulador({ caimento, tecnica, tecido }: { caimento: Caimento; tecnica: Tecnica; tecido?: Tecido }) {
-  const { indice, classe } = caimento;
+  const { classe } = caimento;
   return (
     <div className="simulador">
       {tecido ? <Desenho t={tecido} tecnica={tecnica} /> : (
@@ -147,16 +138,10 @@ export function Simulador({ caimento, tecnica, tecido }: { caimento: Caimento; t
             <ol className="simulador__escala" aria-label="Escala de caimento">
               {ESCALA.map((c) => <li key={c} className={c === classe ? 'is-ativa' : ''} title={ROTULO[c]} />)}
             </ol>
-            <p>{EXPLICA[classe]}</p>
-            <p className="simulador__meta">
-              Índice {fmt(indice!, 2)} · {FONTE[caimento.fonte]} · confiança {CONF[caimento.confianca]}
-            </p>
-            {tecido && <p className="simulador__meta">Em escala: fio de {fmt(tecido.fioMm, 1)} mm, ponto de {fmt(tecido.pontoMm, 1)} × {fmt(tecido.carreiraMm, 1)} mm.</p>}
           </>
         ) : (
-          <p>Informe a agulha e o TEX da linha (ou faça a amostra) para ver a simulação.</p>
+          <p className="simulador__meta">Preencha a agulha e o TEX.</p>
         )}
-        <p className="simulador__aviso">Estimativa visual. A sua amostra real sempre prevalece.</p>
       </div>
     </div>
   );

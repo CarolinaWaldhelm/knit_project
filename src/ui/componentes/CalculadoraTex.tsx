@@ -28,7 +28,7 @@ export function CalculadoraTex({ onUsar, onFechar }: { onUsar?: (tex: number) =>
   return (
     <section className="cartao calc-tex" aria-labelledby="titulo-tex">
       <div className="calc-tex__topo">
-        <div><h2 id="titulo-tex">Calculadora de TEX</h2><span className="calc-tex__sub">Descubra a espessura das lãs sem rótulo</span></div>
+        <div><h2 id="titulo-tex">Calculadora de TEX</h2></div>
         {onFechar && <button type="button" className="link" onClick={onFechar} aria-label="Fechar a calculadora">✕</button>}
       </div>
       <Escolha rotulo="Como medir" estilo="segmentado" valor={metodo} onChange={setMetodo} opcoes={[
@@ -39,30 +39,22 @@ export function CalculadoraTex({ onUsar, onFechar }: { onUsar?: (tex: number) =>
 
       {metodo === 'pesar' && (
         <>
-          <p className="descricao">
-            Meça um pedaço do fio, sem esticar, e pese numa balança de cozinha. Quanto maior o pedaço, mais certo:
-            com balança de 1 em 1 g, use pelo menos 10 m (fio fino: 20 m ou mais).
-          </p>
+          <p className="campo__dica">Meça um pedaço (10 m ou mais), sem esticar, e pese.</p>
           <div className="grade-2">
             <CampoNumero rotulo="Comprimento do pedaço" unidade="m" min={0.1} valor={metros} onChange={setMetros} />
             <CampoNumero rotulo="Peso do pedaço" unidade="g" min={0.01} valor={gramas} onChange={setGramas} />
           </div>
-          <CampoNumero rotulo="Umidade a descontar do peso" unidade="%" min={0} valor={umidade} onChange={setUmidade}
-            dica="Lã guardada puxa umidade do ar, e parte do peso é água. O app mostra o TEX medido e o TEX sem essa umidade." />
+          <CampoNumero rotulo="Umidade a descontar do peso" unidade="%" min={0} valor={umidade} onChange={setUmidade} />
         </>
       )}
       {metodo === 'enrolar' && (
         <>
-          <p className="descricao">
-            Enrole o fio num lápis ou numa régua, volta encostada na volta, sem apertar e sem sobrepor. Conte quantas
-            voltas cabem em 2,5 cm. É uma estimativa (fios fofos ou muito torcidos enganam); pesar é mais preciso.
-          </p>
+          <p className="campo__dica">Enrole o fio num lápis, volta encostada na volta, e conte as voltas em 2,5 cm. É uma estimativa.</p>
           <CampoNumero rotulo="Voltas em 2,5 cm" min={1} valor={voltas} onChange={setVoltas} />
         </>
       )}
       {metodo === 'rotulo' && (
         <>
-          <p className="descricao">Se você tem o rótulo (ou sabe de outro novelo igual): metros e peso do novelo.</p>
           <div className="grade-2">
             <CampoNumero rotulo="Metros no novelo" unidade="m" min={1} valor={metros} onChange={setMetros} />
             <CampoNumero rotulo="Peso do novelo" unidade="g" min={1} valor={gramas} onChange={setGramas} />
@@ -82,8 +74,7 @@ export function CalculadoraTex({ onUsar, onFechar }: { onUsar?: (tex: number) =>
           )}
           {seco && (
             <p className="calc-tex__nota">
-              Diferença de {fmt(r.tex - seco.tex, 1)} tex. Para calcular novelos, use o <strong>sem umidade</strong>: é o peso só do fio.
-              {CATEGORIAS[seco.categoria].nome !== CATEGORIAS[r.categoria].nome && <> A espessura muda de {CATEGORIAS[r.categoria].nome} para {CATEGORIAS[seco.categoria].nome}.</>}
+              Para calcular novelos, use o <strong>sem umidade</strong>.
             </p>
           )}
           <ul>
@@ -108,7 +99,7 @@ export function CalculadoraTex({ onUsar, onFechar }: { onUsar?: (tex: number) =>
           </div>}
         </div>
       ) : (
-        <p className="campo__dica">Preencha acima para ver o TEX.</p>
+        null
       )}
 
       {anotadas.length > 0 && (
@@ -129,7 +120,7 @@ export function CalculadoraTex({ onUsar, onFechar }: { onUsar?: (tex: number) =>
               ))}
             </tbody>
           </table></div>
-          <p className="campo__dica">As anotações não são salvas: somem ao sair ou recarregar a página. Anote o TEX na etiqueta das suas lãs.</p>
+          <p className="campo__dica">Não fica salvo.</p>
         </>
       )}
     </section>

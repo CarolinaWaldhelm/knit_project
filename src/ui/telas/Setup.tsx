@@ -55,7 +55,7 @@ export function Setup({ modelo: m, d, atualizar }: { modelo: ModeloReceita; d: D
           dica={faixa ? `Para esse fio, o usual é ${fmt(faixa[0], 2)}–${fmt(faixa[1], 2)} mm` : undefined}
           onChange={(n) => atualizar((x) => ({ ...x, ferramenta: { ...x.ferramenta, diametroMm: n ?? 0 } }))} />
         <CampoNumero rotulo="TEX da linha" min={1} valor={texAtual}
-          dica="Olhe na embalagem da lã, ou use a calculadora de TEX."
+          dica="Vem na embalagem da lã."
           onChange={(tex) => atualizar((x) => ({ ...x, fio: { ...x.fio, tex, rotulo: tex ? x.fio.rotulo : undefined } }))} />
         {!calcAberta && <button type="button" className="link setup__calc" onClick={() => setCalcAberta(true)}>Não sabe o TEX? Calcule aqui</button>}
         {calcAberta && (
@@ -68,11 +68,9 @@ export function Setup({ modelo: m, d, atualizar }: { modelo: ModeloReceita; d: D
 
       <section className="cartao">
         <h2>{m.molde.tipo === 'livre' ? 'Ponto da amostra' : 'Ponto'}</h2>
-        {m.molde.tipo === 'livre' && <p className="descricao">O ponto em que você fez a amostra. Os pontos de cada trecho e os pontos fantasia ficam na aba Peças.</p>}
         <Escolha rotulo="Tipo de ponto" ocultarRotulo valor={m.ponto.codigo}
           opcoes={pontos.map((p) => ({ valor: p.codigo, texto: p.abreviacao ? `${p.nome} (${p.abreviacao})` : p.nome, dica: p.descricao }))}
           onChange={(codigo) => setPonto((x) => ({ ...x, codigo }))} />
-        {infoPonto && m.ponto.codigo !== 'fantasia' && <p className="descricao">{infoPonto.descricao}</p>}
 
         {m.ponto.codigo === 'fantasia' && (
           <div className="painel-fantasia">
@@ -104,7 +102,6 @@ export function Setup({ modelo: m, d, atualizar }: { modelo: ModeloReceita; d: D
 
       <section className="cartao">
         <h2>Amostra</h2>
-        <p className="descricao">Faça um quadrado {m.tecnica === 'trico' ? 'tricotado' : 'de crochê'} no ponto escolhido (de preferência lavado e seco), meça e conte.</p>
         <div className="grade-2">
           <CampoNumero rotulo="Largura medida" unidade="cm" min={0.1} valor={a.larguraCm || undefined} onChange={(n) => setAmostra({ larguraCm: n ?? 0 })} />
           <CampoNumero rotulo="Pontos na largura" unidade="pts" min={0.5} valor={a.pontos || undefined} onChange={(n) => setAmostra({ pontos: n ?? 0 })} />
@@ -113,13 +110,11 @@ export function Setup({ modelo: m, d, atualizar }: { modelo: ModeloReceita; d: D
         </div>
         <div className="grade-2">
           <CampoNumero rotulo="Peso da amostra (opcional)" unidade="g" min={0.1} valor={a.peso?.gramas}
-            dica="Para calcular quantos novelos comprar. Uma balança de cozinha serve."
             onChange={(gramas) => setAmostra({ peso: gramas ? { ...a.peso, gramas } : undefined })} />
         </div>
         {a.peso?.gramas ? (
           <details className="detalhes" open={!!(a.peso.larguraCm || a.peso.alturaCm)}>
-            <summary>A amostra pesada é maior que a área medida?</summary>
-            <p className="campo__dica">Se você contou os pontos só no meio da amostra, informe o tamanho dela inteira. Em branco = {fmt(a.larguraCm || 0)} × {fmt(a.alturaCm || 0)} cm.</p>
+            <summary>A amostra pesada é maior que a medida?</summary>
             <div className="grade-2">
               <CampoNumero rotulo="Largura da amostra inteira" unidade="cm" min={0.1} valor={a.peso.larguraCm}
                 onChange={(larguraCm) => setAmostra({ peso: { ...a.peso!, larguraCm } })} />
@@ -132,7 +127,7 @@ export function Setup({ modelo: m, d, atualizar }: { modelo: ModeloReceita; d: D
           {d.gauge
             ? <><strong>{fmt(d.gauge.ptsPorCm, 2)} pts/cm</strong> · <strong>{fmt(d.gauge.carrPorCm, 2)} carr/cm</strong>
               <span> ({fmt(d.gauge.pts10)} pts × {fmt(d.gauge.carr10)} carr em 10 cm)</span></>
-            : 'Preencha os quatro campos para calcular pts/cm e carr/cm.'}
+            : 'Preencha a amostra.'}
         </p>
       </section>
 
