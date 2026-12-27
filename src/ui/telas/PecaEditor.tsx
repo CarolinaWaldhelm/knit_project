@@ -260,6 +260,8 @@ export function PecaEditor({ modelo: m, pecaId, ed, avisar }: { modelo: ModeloRe
   const [sel, setSel] = useState<Selecao>();
   const caixaGrade = useRef<HTMLDivElement>(null);
   const larguraGrade = useLargura(caixaGrade);
+  // Altura fixa (da tela inteira): o teclado abrindo não muda o tamanho da grade.
+  const [alturaTela] = useState(() => (typeof window === 'undefined' ? 700 : Math.max(screen.height, window.innerHeight) * 0.6));
   // Pontos fantasia da galeria da conta: aparecem na lista e entram no projeto quando usados.
   const [galeria, setGaleria] = useState<Fantasia[]>([]);
   useEffect(() => { void lerGaleria().then((g) => setGaleria(pontosDaGaleria(g))); }, []);
@@ -274,7 +276,6 @@ export function PecaEditor({ modelo: m, pecaId, ed, avisar }: { modelo: ModeloRe
   }
 
   // Tamanho padrão: a peça inteira cabe na largura e na altura da tela.
-  const alturaTela = typeof window === 'undefined' ? 700 : window.innerHeight * 0.7;
   const caber = Math.max(2, Math.min(24, Math.floor(Math.min((larguraGrade - 64) / Math.max(1, c.colunas), (alturaTela - 30) / Math.max(1, c.linhas.length)))));
   const T = tam ?? caber;
   const g = c.gauge;

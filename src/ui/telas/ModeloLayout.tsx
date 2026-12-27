@@ -66,6 +66,9 @@ export function ModeloLayout({ id, passo, pecaId, avisar }: { id: string; passo:
   const i = Math.max(0, PASSOS.findIndex((p) => p.id === passo));
   const atual = PASSOS[i].id;
   const editandoPeca = atual === 'pecas' && pecaId;
+  // Padronagens só depois de existir uma peça.
+  const semPeca = livre && !(modelo.pecas?.length);
+  const bloqueado = (p: Passo) => semPeca && p === 'padroes';
   return (
     <>
       <header className="barra-topo">
@@ -77,7 +80,11 @@ export function ModeloLayout({ id, passo, pecaId, avisar }: { id: string; passo:
           <span className={`estado-salvo estado-salvo--${estado}`} aria-live="polite">{textoEstado}</span>
         </div>
         <nav className="passos" ref={navPassos} aria-label="Etapas" style={{ '--n': PASSOS.length } as CSSProperties}>
-          {PASSOS.map((p, n) => (
+          {PASSOS.map((p, n) => bloqueado(p.id) ? (
+            <span key={p.id} className="passo is-bloqueado" aria-disabled="true" title="Crie uma peça primeiro">
+              <span className="passo__n">{n + 1}</span>{p.texto}
+            </span>
+          ) : (
             <a key={p.id} href={`#/modelo/${id}/${p.id}`} className={`passo${p.id === atual ? ' is-ativo' : ''}`}
               aria-current={p.id === atual ? 'step' : undefined}>
               <span className="passo__n">{n + 1}</span>{p.texto}
@@ -91,12 +98,21 @@ export function ModeloLayout({ id, passo, pecaId, avisar }: { id: string; passo:
         {atual === 'resumo' && <Resumo modelo={modelo} d={d} avisar={avisar} />}
         {atual === 'pecas' && !pecaId && <Pecas modelo={modelo} atualizar={atualizar} avisar={avisar} />}
         {editandoPeca && <PecaEditor modelo={modelo} pecaId={pecaId} ed={ed} avisar={avisar} />}
-        {atual === 'padroes' && <PadroesDoProjeto modelo={modelo} ed={ed} avisar={avisar} />}
+        {atual === 'padroes' && semPeca && (
+          <section className="cartao">
+            <p>Crie uma peça antes de montar as padronagens.</p>
+            <a className="botao botao--primario" href={`#/modelo/${id}/pecas`}>Ir para as peças</a>
+          </section>
+        )}
+        {atual === 'padroes' && !semPeca && <PadroesDoProjeto modelo={modelo} ed={ed} avisar={avisar} />}
         {atual === 'esquema' && <Esquema modelo={modelo} />}
         {atual === 'tricotar' && <Tricotar modelo={modelo} />}
         {!editandoPeca && <nav className="rodape-passos">
           {i > 0 ? <button type="button" className="botao" onClick={() => irPara({ tela: 'modelo', id, passo: PASSOS[i - 1].id })}>‹ {PASSOS[i - 1].texto}</button> : <span />}
-          {i < PASSOS.length - 1 && (
+          {i < PASSOS.length - 1 && bloqueado(PASSOS[i + 1].id) && (
+            <button type="button" className="botao" disabled title="Crie uma peça primeiro">{PASSOS[i + 1].texto} ›</button>
+          )}
+          {i < PASSOS.length - 1 && !bloqueado(PASSOS[i + 1].id) && (
             <button type="button" className="botao botao--primario" onClick={() => irPara({ tela: 'modelo', id, passo: PASSOS[i + 1].id })}>
               {PASSOS[i + 1].texto} ›
             </button>

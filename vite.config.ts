@@ -8,7 +8,8 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // A versão nova entra quando o app é aberto de novo: nunca recarrega no meio do uso.
+      registerType: 'prompt',
       includeAssets: ['icon.svg'],
       manifest: {
         name: 'Knit Project: receitas de tricô e crochê pela amostra',
