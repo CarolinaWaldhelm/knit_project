@@ -437,7 +437,7 @@ export function PecaEditor({ modelo: m, pecaId, ed, avisar }: { modelo: ModeloRe
         {c.linhas.length > 0 && (
           <nav className="rodape-passos">
             <a className="botao" href={hrefRota({ tela: 'modelo', id: m.id, passo: 'pecas' })}>‹ Criar outra peça</a>
-            <a className="botao botao--primario" href={hrefRota({ tela: 'modelo', id: m.id, passo: 'padroes', pecaId: peca.id })}>Padronagens ›</a>
+            <a className="botao botao--primario" href={hrefRota({ tela: 'modelo', id: m.id, passo: 'padroes' })}>Padronagens ›</a>
           </nav>
         )}
       </div>

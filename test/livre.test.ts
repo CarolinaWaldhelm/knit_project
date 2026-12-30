@@ -276,3 +276,12 @@ test('padronagem só com desenhos inteiros não corta nas bordas', async () => {
   // Fileira que não cabe inteira na altura (dy = 1 empurra a de baixo para fora) some.
   assert.equal(celulaPadrao(pd, { ...zp, dy: 1 }, a, 1, 3, 'baixo_para_cima'), undefined);
 });
+
+test('desenho colado à mão e borracha', async () => {
+  const { areaDoCarimbo } = await import('../src/core/livre.ts');
+  const pd = { id: 'c', nome: 'c', colunas: 5, linhas: 4, celulas: Array(20).fill('f1') };
+  // Passando da borda esquerda e do topo: recorta e alinha.
+  assert.deepEqual(areaDoCarimbo(pd, { col: -2, n: 11 }, 30, 10, 'baixo_para_cima'), { de: 0, ate: 2, cde: 8, cate: 10, dx: -2, dy: -1 });
+  assert.deepEqual(areaDoCarimbo(pd, { col: 3, n: 1 }, 30, 10, 'cima_para_baixo'), { de: 3, ate: 7, cde: 1, cate: 4, dx: 0, dy: 0 });
+  assert.equal(areaDoCarimbo(pd, { col: 40, n: 5 }, 30, 10, 'baixo_para_cima'), undefined);
+});

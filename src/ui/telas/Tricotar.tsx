@@ -12,7 +12,7 @@ import { nuvemConfigurada } from '../../config.ts';
 /** O que muda nas próximas carreiras: aumentos/diminuições, troca de trecho e início/fim de áreas de ponto. */
 function proximasMudancas(m: ModeloReceita, c: PecaCompilada, desde: number, max = 4): { n: number; texto: string }[] {
   const r: { n: number; texto: string }[] = [];
-  const zonas = c.peca.zonas.map((z) => ({ z, a: zonaAtual(z, c.colunas, c.linhas.length) }));
+  const zonas = c.peca.zonas.filter((z) => !z.apagar).map((z) => ({ z, a: zonaAtual(z, c.colunas, c.linhas.length) }));
   for (let n = desde + 1; n <= c.linhas.length && r.length < max; n++) {
     const l = c.linhas[n - 1];
     const partes: string[] = [];

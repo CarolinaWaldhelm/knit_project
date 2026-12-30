@@ -250,7 +250,11 @@ export interface ZonaPonto {
   ref: { colunas: number; carreiras: number };
   /** Em vez de um ponto só, repete um padrão desenhado dentro da área. */
   /** inteiros: só desenhos inteiros (nada cortado nas bordas da área). dx/dy: deslocamento do desenho (pontos para a direita, carreiras para baixo), para ajustar na peça. */
-  padrao?: { id: Id; espacoPts: number; espacoCarr: number; alternar: boolean; dx?: number; dy?: number; inteiros?: boolean };
+  padrao?: { id: Id; espacoPts: number; espacoCarr: number; alternar: boolean; dx?: number; dy?: number; inteiros?: boolean;
+    /** Desenho colado à mão: coluna da borda esquerda e carreira da linha de cima do desenho (como se vê na grade). */
+    ancora?: { col: number; n: number } };
+  /** Borracha: nesta área não aparece padronagem (fica o ponto da carreira). */
+  apagar?: boolean;
 }
 
 /**

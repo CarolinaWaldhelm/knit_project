@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fmt } from '../../core/calculos.ts';
-import { centralizarPadrao, compilarPeca, gaugeDaPeca, infoPonto } from '../../core/livre.ts';
+import { areaDoCarimbo, centralizarPadrao, compilarPeca, gaugeDaPeca, infoPonto, zonaAtual } from '../../core/livre.ts';
 import type { Fantasia, ModeloReceita, Padrao, Peca, ZonaPonto } from '../../core/modelo.ts';
 import { Grade, margensGrade } from '../componentes/Grade.tsx';
 import { useLargura } from './PecaEditor.tsx';
@@ -78,7 +78,7 @@ export function copiarPadraoPara(x: ModeloReceita, origem: ModeloReceita, pd: Pa
 /** Aba Padronagens do projeto: escolher a peça e ajustar uma padronagem dentro dela. */
 export function PadroesDoProjeto({ modelo: m, ed, avisar, pecaId }: { modelo: ModeloReceita; ed: Editor; avisar: (t: string) => void; pecaId?: string }) {
   const pecas = m.pecas ?? [];
-  const peca = pecas.find((p) => p.id === pecaId) ?? (pecas.length === 1 ? pecas[0] : undefined);
+  const peca = pecas.find((p) => p.id === pecaId);
   if (!peca) {
     return (
       <div className="setup">
@@ -86,13 +86,12 @@ export function PadroesDoProjeto({ modelo: m, ed, avisar, pecaId }: { modelo: Mo
           <h2>Em qual peça?</h2>
           <ul className="pecas-padrao">
             {pecas.map((p) => {
-              const z = zonaDoPadrao(p);
-              const pd = z && m.padroes?.find((x) => x.id === z.padrao!.id);
+              const nomes = [...new Set(p.zonas.filter((z) => z.padrao).map((z) => m.padroes?.find((x) => x.id === z.padrao!.id)?.nome).filter(Boolean))];
               return (
                 <li key={p.id}>
                   <a className="pecas-padrao__item" href={hrefRota({ tela: 'modelo', id: m.id, passo: 'padroes', pecaId: p.id })}>
                     <strong>{p.nome}</strong>
-                    <small>{pd ? pd.nome : 'sem padronagem'}</small>
+                    <small>{nomes.length ? nomes.join(', ') : 'sem padronagem'}</small>
                     <span aria-hidden="true">›</span>
                   </a>
                 </li>
@@ -103,124 +102,183 @@ export function PadroesDoProjeto({ modelo: m, ed, avisar, pecaId }: { modelo: Mo
       </div>
     );
   }
-  return <PadronagemNaPeca key={peca.id} modelo={m} peca={peca} ed={ed} avisar={avisar} voltar={pecas.length > 1} />;
+  return <PadronagemNaPeca key={peca.id} modelo={m} peca={peca} ed={ed} avisar={avisar} />;
 }
 
-/** A última área com padronagem da peça (é a que se ajusta aqui). */
-function zonaDoPadrao(p: Peca): ZonaPonto | undefined {
-  for (let i = p.zonas.length - 1; i >= 0; i--) if (p.zonas[i].padrao) return p.zonas[i];
-  return undefined;
-}
+type Ferramenta = 'colar' | 'apagar' | 'rolar';
+type Cel = { col: number; n: number };
 
-type Area = 'semBarra' | 'inteira';
+const DICA: Record<Ferramenta, string> = {
+  colar: 'Toque na peça para colar o desenho. Arraste um desenho para mudar de lugar.',
+  apagar: 'Passe o dedo nos pontos que não devem ter desenho.',
+  rolar: 'Arraste para andar pela peça.',
+};
 
-function PadronagemNaPeca({ modelo: m, peca, ed, avisar, voltar }: { modelo: ModeloReceita; peca: Peca; ed: Editor; avisar: (t: string) => void; voltar: boolean }) {
+function PadronagemNaPeca({ modelo: m, peca, ed, avisar }: { modelo: ModeloReceita; peca: Peca; ed: Editor; avisar: (t: string) => void }) {
   const [galeria, setGaleria] = useState<ModeloReceita>();
   useEffect(() => { void lerGaleria().then(setGaleria); }, []);
   const caixa = useRef<HTMLDivElement>(null);
   const largura = useLargura(caixa);
   const [alturaTela] = useState(() => (typeof window === 'undefined' ? 700 : Math.max(screen.height, window.innerHeight) * 0.6));
+  const [tam, setTam] = useState<number>();
+  const [ferramenta, setFerramenta] = useState<Ferramenta>('colar');
+  const [chave, setChave] = useState<string>();
+  const [espPts, setEspPts] = useState<number | undefined>(4);
+  const [espCarr, setEspCarr] = useState<number | undefined>(4);
+  const gesto = useRef<{ id?: string; ancora?: Cel; inicio: Cel; juntar: string } | undefined>(undefined);
   const comp = useMemo(() => compilarPeca(m, peca), [m, peca]);
-  const total = comp.linhas.length;
-  const zona = zonaDoPadrao(peca);
-  const zp = zona?.padrao;
-  // "Sem a barra": começa depois do primeiro grupo de carreiras (normalmente a barra).
-  const fimBarra = peca.carreiras.length > 1 ? peca.carreiras[0].vezes : 0;
-  const faixa = (area: Area) => (area === 'inteira' ? { de: 1, ate: total } : { de: Math.min(total, fimBarra + 1), ate: total });
-  const area: Area = zona && zona.carreiras.de <= 1 ? 'inteira' : 'semBarra';
+  const N = comp.linhas.length;
+  const sobe = peca.direcao === 'baixo_para_cima';
 
   // Padronagens que a pessoa criou (galeria); a cópia no projeto é usada se já existir.
   const doProjeto = m.padroes ?? [];
   const opcoes = [
     ...(galeria?.padroes ?? []).map((g) => {
       const copia = doProjeto.find((x) => x.origemId === g.id);
-      return { chave: g.id, pd: copia ?? g, modelo: copia ? m : galeria!, idProjeto: copia?.id, original: g };
+      return { chave: g.id, pd: copia ?? g, modelo: copia ? m : galeria!, original: g, daGaleria: true };
     }),
     ...doProjeto.filter((x) => !(galeria?.padroes ?? []).some((g) => g.id === x.origemId))
-      .map((x) => ({ chave: x.id, pd: x, modelo: m, idProjeto: x.id as string | undefined, original: x })),
+      .map((x) => ({ chave: x.id, pd: x, modelo: m, original: x, daGaleria: false })),
   ];
-  const escolhida = zp && opcoes.find((o) => o.idProjeto === zp.id);
+  const op = opcoes.find((o) => o.chave === chave) ?? opcoes[0];
 
-  /** Grava a área de padronagem da peça; sem dx/dy, centraliza (simétrico). */
-  function gravar(o: { op?: (typeof opcoes)[number]; area?: Area; espPts?: number; espCarr?: number; dx?: number; dy?: number }, juntar?: string) {
-    ed.atualizar((x) => {
-      let mx = x;
-      let pdId = zp?.id;
-      if (o.op) {
-        if (o.op.idProjeto) pdId = o.op.idProjeto;
-        else { const r = copiarPadraoPara(x, galeria!, o.op.original); mx = r.modelo; pdId = r.id; }
+  /** A padronagem escolhida dentro do projeto (copia da galeria na primeira vez). */
+  function noProjeto(x: ModeloReceita): { modelo: ModeloReceita; id: string } {
+    if (!op.daGaleria) return { modelo: x, id: op.original.id };
+    const ja = x.padroes?.find((y) => y.origemId === op.original.id);
+    return ja ? { modelo: x, id: ja.id } : copiarPadraoPara(x, galeria!, op.original);
+  }
+  const comZonas = (x: ModeloReceita, f: (zs: ZonaPonto[]) => ZonaPonto[]): ModeloReceita =>
+    ({ ...x, pecas: x.pecas?.map((q) => (q.id === peca.id ? { ...q, zonas: f(q.zonas) } : q)) });
+  /** Zona de um desenho colado, com a área guardada também (para a receita em texto). */
+  function carimbo(pd: Padrao, id: string, ancora: Cel): ZonaPonto {
+    const a = areaDoCarimbo(pd, ancora, comp.colunas, N, peca.direcao);
+    return {
+      id, ponto: '', carreiras: { de: a?.cde ?? 1, ate: a?.cate ?? 1 }, colunas: { de: a?.de ?? 0, ate: a?.ate ?? 0 },
+      ref: { colunas: comp.colunas, carreiras: N }, padrao: { id: pd.id, espacoPts: 0, espacoCarr: 0, alternar: false, ancora },
+    };
+  }
+  const dentro = (z: ZonaPonto, c: Cel) => {
+    if (z.apagar || !z.padrao) return false;
+    const pd = m.padroes?.find((x) => x.id === z.padrao!.id);
+    const a = z.padrao.ancora ? pd && areaDoCarimbo(pd, z.padrao.ancora, comp.colunas, N, peca.direcao) : zonaAtual(z, comp.colunas, N);
+    return !!a && c.n >= a.cde && c.n <= a.cate && c.col >= a.de && c.col <= a.ate;
+  };
+
+  function toque(fase: 'inicio' | 'meio' | 'fim', c: Cel) {
+    if (fase === 'fim') { gesto.current = undefined; return; }
+    if (ferramenta === 'colar') {
+      if (fase === 'inicio') {
+        const alvo = [...peca.zonas].reverse().find((z) => z.padrao?.ancora && dentro(z, c));
+        if (alvo) { gesto.current = { id: alvo.id, ancora: alvo.padrao!.ancora, inicio: c, juntar: `mover-${novoId()}` }; return; }
+        if (!op) return;
+        const id = novoId();
+        ed.atualizar((x) => {
+          const r = noProjeto(x);
+          const pd = r.modelo.padroes!.find((y) => y.id === r.id)!;
+          const ancora = { col: c.col - Math.floor(pd.colunas / 2), n: sobe ? c.n + Math.floor(pd.linhas / 2) : c.n - Math.floor(pd.linhas / 2) };
+          gesto.current = { id, ancora, inicio: c, juntar: `colar-${id}` };
+          return comZonas(r.modelo, (zs) => [...zs, carimbo(pd, id, ancora)]);
+        });
+        return;
       }
-      const pd = mx.padroes?.find((y) => y.id === pdId);
-      if (!pd) return x;
-      const f = faixa(o.area ?? area);
-      const espPts = o.espPts ?? zp?.espacoPts ?? 4, espCarr = o.espCarr ?? zp?.espacoCarr ?? 4;
-      const pos = o.dx !== undefined || o.dy !== undefined
-        ? { dx: o.dx ?? zp?.dx ?? 0, dy: o.dy ?? zp?.dy ?? 0 }
-        : centralizarPadrao(pd, espPts, espCarr, comp.colunas, f.ate - f.de + 1);
-      const z: ZonaPonto = {
-        id: zona?.id ?? novoId(), ponto: '', carreiras: f, colunas: { de: 0, ate: comp.colunas - 1 },
-        ref: { colunas: comp.colunas, carreiras: total },
-        padrao: { id: pd.id, espacoPts: espPts, espacoCarr: espCarr, alternar: false, inteiros: true, ...pos },
-      };
-      return { ...mx, pecas: mx.pecas?.map((q) => (q.id !== peca.id ? q
-        : { ...q, zonas: zona ? q.zonas.map((y) => (y.id === zona.id ? z : y)) : [...q.zonas, z] })) };
-    }, juntar);
+      const gs = gesto.current;
+      if (!gs?.id || !gs.ancora) return;
+      const ancora = { col: gs.ancora.col + c.col - gs.inicio.col, n: gs.ancora.n + c.n - gs.inicio.n };
+      ed.atualizar((x) => comZonas(x, (zs) => zs.map((z) => {
+        if (z.id !== gs.id || !z.padrao) return z;
+        const pd = x.padroes?.find((y) => y.id === z.padrao!.id);
+        return pd ? carimbo(pd, z.id, ancora) : z;
+      })), gs.juntar);
+      return;
+    }
+    if (ferramenta === 'apagar') {
+      if (fase === 'inicio') gesto.current = { inicio: c, juntar: `apagar-${novoId()}` };
+      if (c.col < 0 || c.col >= comp.colunas || c.n < 1 || c.n > N) return;
+      const zs = peca.zonas;
+      const ja = zs.some((z) => z.apagar && z.carreiras.de === c.n && z.colunas.de === c.col);
+      if (ja || !zs.some((z) => dentro(z, c))) return;
+      ed.atualizar((x) => comZonas(x, (zz) => [...zz, {
+        id: novoId(), ponto: '', apagar: true, carreiras: { de: c.n, ate: c.n }, colunas: { de: c.col, ate: c.col },
+        ref: { colunas: comp.colunas, carreiras: N },
+      }]), gesto.current?.juntar);
+    }
+  }
+
+  function preencher() {
+    if (!op) return;
+    // Pula a barra (primeiro trecho em sanfona), se houver.
+    const barra = peca.carreiras.length > 1 && peca.carreiras[0].ponto.startsWith('sanfona') ? peca.carreiras[0].vezes : 0;
+    const de = Math.min(N, barra + 1);
+    ed.atualizar((x) => {
+      const r = noProjeto(x);
+      const pd = r.modelo.padroes!.find((y) => y.id === r.id)!;
+      const pos = centralizarPadrao(pd, espPts ?? 0, espCarr ?? 0, comp.colunas, N - de + 1);
+      return comZonas(r.modelo, (zs) => [...zs, {
+        id: novoId(), ponto: '', carreiras: { de, ate: N }, colunas: { de: 0, ate: comp.colunas - 1 },
+        ref: { colunas: comp.colunas, carreiras: N },
+        padrao: { id: pd.id, espacoPts: espPts ?? 0, espacoCarr: espCarr ?? 0, alternar: false, ...pos },
+      }]);
+    });
+    avisar(`${op.pd.nome} em toda a peça`);
   }
 
   const M = margensGrade(false);
-  const T = Math.max(1, Math.min(16, Math.floor(10 * Math.min((largura - 30 - M.esq - M.dir) / Math.max(1, comp.colunas),
-    (alturaTela - M.topo - M.baixo) / Math.max(1, total))) / 10));
+  const caber = Math.max(1, Math.min(16, Math.floor(10 * Math.min((largura - 30 - M.esq - M.dir) / Math.max(1, comp.colunas),
+    (alturaTela - M.topo - M.baixo) / Math.max(1, N))) / 10));
+  const T = tam ?? caber;
+  const temPadrao = peca.zonas.some((z) => z.padrao || z.apagar);
 
   return (
     <div className="setup" ref={caixa}>
-      {voltar && <a href={hrefRota({ tela: 'modelo', id: m.id, passo: 'padroes' })}>‹ Todas as peças</a>}
+      <a href={hrefRota({ tela: 'modelo', id: m.id, passo: 'padroes' })}>‹ Todas as peças</a>
       <section className="cartao">
         <h2>{peca.nome}</h2>
         {opcoes.length === 0 ? (
           <p className="descricao">Você ainda não criou nenhuma padronagem. <a href="#/padroes">Criar padronagem</a></p>
         ) : (
-          <div className="escolher-padrao" role="radiogroup" aria-label="Padronagem">
-            {opcoes.map((o) => (
-              <button key={o.chave} type="button" role="radio" aria-checked={o === escolhida}
-                className={`escolher-padrao__item${o === escolhida ? ' is-ativo' : ''}`}
-                onClick={() => { if (o !== escolhida) { gravar({ op: o }); avisar(`${o.pd.nome} em ${peca.nome}`); } }}>
-                <MiniPadrao modelo={o.modelo} pd={o.pd} largura={56} alturaMax={56} />
-                <span>{o.pd.nome}</span>
-              </button>
-            ))}
-          </div>
-        )}
-        {zp && (
           <>
-            <Escolha rotulo="Onde" estilo="chips" valor={area} onChange={(v) => gravar({ area: v })} opcoes={[
-              { valor: 'semBarra', texto: 'Tudo menos a barra' },
-              { valor: 'inteira', texto: 'Peça inteira' },
-            ]} />
-            <div className="grade-2">
-              <CampoNumero rotulo="Espaço entre eles" unidade="pts" inteiro min={0} valor={zp.espacoPts} onChange={(v) => gravar({ espPts: v ?? 0 })} />
-              <CampoNumero rotulo="Espaço entre fileiras" unidade="carr" inteiro min={0} valor={zp.espacoCarr} onChange={(v) => gravar({ espCarr: v ?? 0 })} />
+            <div className="escolher-padrao" role="radiogroup" aria-label="Padronagem">
+              {opcoes.map((o) => (
+                <button key={o.chave} type="button" role="radio" aria-checked={o === op}
+                  className={`escolher-padrao__item${o === op ? ' is-ativo' : ''}`}
+                  onClick={() => { setChave(o.chave); setFerramenta('colar'); }}>
+                  <MiniPadrao modelo={o.modelo} pd={o.pd} largura={56} alturaMax={56} />
+                  <span>{o.pd.nome}</span>
+                </button>
+              ))}
             </div>
+            <div className="ferramentas-padrao">
+              <div className="segmentos" role="group" aria-label="Ferramenta">
+                {(['colar', 'apagar', 'rolar'] as const).map((f) => (
+                  <button key={f} type="button" aria-pressed={ferramenta === f} className={ferramenta === f ? 'is-ativo' : ''}
+                    onClick={() => setFerramenta(f)}>{f === 'colar' ? 'Colar' : f === 'apagar' ? 'Apagar' : '✋ Rolar'}</button>
+                ))}
+              </div>
+              <span className="linha-botoes">
+                <button type="button" className="botao botao--pequeno" aria-label="Diminuir" onClick={() => setTam(Math.max(1, T <= 4 ? T - 1 : T - 2))}>−</button>
+                <button type="button" className="botao botao--pequeno" aria-label="Aumentar" onClick={() => setTam(Math.min(36, T < 4 ? Math.floor(T) + 1 : T + 2))}>+</button>
+                <button type="button" className="botao botao--pequeno" aria-label="Desfazer" onClick={ed.desfazer} disabled={!ed.podeDesfazer}>↶</button>
+              </span>
+            </div>
+            <p className="campo__dica">{DICA[ferramenta]}</p>
           </>
         )}
-      </section>
-
-      {zp && (
-        <section className="cartao">
-          <div className="grade-ferramentas">
-            <h2>Posição</h2>
-            <div className="linha-botoes">
-              <button type="button" className="botao botao--pequeno" onClick={() => gravar({})}>Centralizar</button>
-              <button type="button" className="botao botao--pequeno botao--perigo" onClick={() => {
-                ed.atualizar((x) => ({ ...x, pecas: x.pecas?.map((q) => (q.id === peca.id ? { ...q, zonas: q.zonas.filter((y) => y.id !== zona!.id) } : q)) }));
-                avisar('Padronagem tirada da peça');
-              }}>Tirar</button>
-            </div>
+        <Grade modelo={m} c={comp} tamanho={T} onPonteiro={opcoes.length && ferramenta !== 'rolar' ? toque : undefined} />
+        {opcoes.length > 0 && (
+          <div className="preencher-padrao">
+            <CampoNumero rotulo="Espaço entre eles" unidade="pts" inteiro min={0} valor={espPts} onChange={setEspPts} />
+            <CampoNumero rotulo="Entre fileiras" unidade="carr" inteiro min={0} valor={espCarr} onChange={setEspCarr} />
+            <button type="button" className="botao" onClick={preencher}>Preencher a peça</button>
           </div>
-          <p className="campo__dica">Arraste o desenho para ajustar.</p>
-          <Grade modelo={m} c={comp} tamanho={T}
-            onArrastar={(dc, dr) => gravar({ dx: (zp.dx ?? 0) + dc, dy: (zp.dy ?? 0) + dr }, `arrastar-${zona!.id}`)} />
-        </section>
-      )}
+        )}
+        {temPadrao && (
+          <button type="button" className="link link--perigo" onClick={() => {
+            if (!confirm(`Tirar todas as padronagens de ${peca.nome}?`)) return;
+            ed.atualizar((x) => comZonas(x, (zs) => zs.filter((z) => !z.padrao && !z.apagar)));
+          }}>Tirar todas as padronagens desta peça</button>
+        )}
+      </section>
     </div>
   );
 }

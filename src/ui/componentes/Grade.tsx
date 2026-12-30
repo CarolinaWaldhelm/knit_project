@@ -41,8 +41,8 @@ export function Grade(props: {
   selecionar?: boolean;
   /** Desenhar as medidas (largura, altura e a cada diminuição/aumento) em volta da peça. */
   cotas?: boolean | 'compacto';
-  /** Arrastar move algo por cima da grade (ex.: a padronagem): avisa quantas colunas/carreiras andou. */
-  onArrastar?: (colunas: number, carreirasParaBaixo: number) => void;
+  /** Toque e arrasto na grade (coluna 0.. e carreira, sem limitar às bordas). */
+  onPonteiro?: (fase: 'inicio' | 'meio' | 'fim', cel: { col: number; n: number }) => void;
 }) {
   const { modelo: m, c, tamanho: T, selecao, destaque } = props;
   const base = useRef<HTMLCanvasElement>(null);
@@ -202,12 +202,13 @@ export function Grade(props: {
   const sel = (a: { col: number; n: number }, b: { col: number; n: number }): Selecao =>
     ({ c0: Math.min(a.col, b.col), c1: Math.max(a.col, b.col), r0: Math.min(a.n, b.n), r1: Math.max(a.n, b.n) });
   const interativo = !!props.onSelecao && props.selecionar !== false;
-  const arrasto = useRef<{ x: number; y: number } | undefined>(undefined);
+  const arrasto = useRef<string | undefined>(undefined);
   const celulaDo = (e: PointerEvent) => {
     const r = (e.target as HTMLElement).getBoundingClientRect();
-    return { x: Math.floor((e.clientX - r.left - MARGEM_ESQ) / T), y: Math.floor((e.clientY - r.top - TOPO) / T) };
+    const i = Math.floor((e.clientY - r.top - TOPO) / T);
+    return { col: Math.floor((e.clientX - r.left - MARGEM_ESQ) / T), n: sobe ? N - i : i + 1 };
   };
-  const arrastar = props.onArrastar;
+  const arrastar = props.onPonteiro;
 
   if (!N) return <p className="descricao">A grade aparece quando a peça tiver carreiras.</p>;
   return (
@@ -222,7 +223,9 @@ export function Grade(props: {
           aria-label={`Grade da peça ${c.peca.nome}: ${N} carreiras e até ${c.colunas} pontos`}
           onPointerDown={arrastar ? (e) => {
             (e.target as HTMLElement).setPointerCapture(e.pointerId);
-            arrasto.current = celulaDo(e);
+            const a = celulaDo(e);
+            arrasto.current = `${a.col}:${a.n}`;
+            arrastar('inicio', a);
           } : interativo ? (e) => {
             (e.target as HTMLElement).setPointerCapture(e.pointerId);
             inicio.current = ponto(e);
@@ -231,10 +234,10 @@ export function Grade(props: {
           onPointerMove={arrastar ? (e) => {
             if (!arrasto.current) return;
             const a = celulaDo(e);
-            const dx = a.x - arrasto.current.x, dy = a.y - arrasto.current.y;
-            if (dx || dy) { arrastar(dx, dy); arrasto.current = a; }
+            const k = `${a.col}:${a.n}`;
+            if (k !== arrasto.current) { arrasto.current = k; arrastar('meio', a); }
           } : interativo ? (e) => { if (inicio.current) props.onSelecao!(sel(inicio.current, ponto(e))); } : undefined}
-          onPointerUp={arrastar ? () => { arrasto.current = undefined; } : interativo ? () => { inicio.current = undefined; } : undefined}
+          onPointerUp={arrastar ? (e) => { arrasto.current = undefined; arrastar('fim', celulaDo(e)); } : interativo ? () => { inicio.current = undefined; } : undefined}
         />
       </div>
     </div>

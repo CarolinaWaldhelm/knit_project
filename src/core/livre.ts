@@ -538,6 +538,23 @@ export function centralizarPadrao(pd: Padrao, espacoPts: number, espacoCarr: num
   return { dx: meio(largura, pd.colunas, Math.max(0, espacoPts)), dy: meio(altura, pd.linhas, Math.max(0, espacoCarr)) };
 }
 
+/**
+ * Área ocupada por um desenho colado à mão (pode passar da borda: a parte de
+ * fora não aparece). dx/dy alinham o desenho dentro da área recortada.
+ */
+export function areaDoCarimbo(pd: Padrao, ancora: { col: number; n: number }, colunas: number, carreiras: number, direcao: Peca['direcao']) {
+  const c0 = ancora.col, de = Math.max(0, c0), ate = Math.min(colunas - 1, c0 + pd.colunas - 1);
+  const topo = ancora.n;
+  let cde: number, cate: number, dy: number;
+  if (direcao === 'baixo_para_cima') {
+    cate = Math.min(carreiras, topo); cde = Math.max(1, topo - pd.linhas + 1); dy = cate - topo;
+  } else {
+    cde = Math.max(1, topo); cate = Math.min(carreiras, topo + pd.linhas - 1); dy = topo - cde;
+  }
+  if (de > ate || cde > cate) return undefined;
+  return { de, ate, cde, cate, dx: c0 - de, dy };
+}
+
 /** Quantas repetições inteiras do padrão cabem numa área (aproximado, por faixa). */
 export function repeticoesNaArea(pd: Padrao, zp: NonNullable<ZonaPonto['padrao']>, largura: number, altura: number): number {
   const px = pd.colunas + Math.max(0, zp.espacoPts);
@@ -607,9 +624,16 @@ export function celula(c: PecaCompilada, l: LinhaCompilada, col: number): PontoL
   if (col < l.esq || col >= l.esq + l.depois) return undefined;
   const zs = c.peca.zonas;
   for (let i = zs.length - 1; i >= 0; i--) {
-    const z = zonaAtual(zs[i], c.colunas, c.linhas.length);
+    let z = zonaAtual(zs[i], c.colunas, c.linhas.length);
+    let zp = zs[i].padrao;
+    if (zp?.ancora) {
+      const pd = c.padroes?.find((x) => x.id === zp!.id);
+      const a = pd && areaDoCarimbo(pd, zp.ancora, c.colunas, c.linhas.length, c.peca.direcao);
+      if (!a) continue;
+      z = a; zp = { ...zp, espacoPts: 0, espacoCarr: 0, alternar: false, dx: a.dx, dy: a.dy };
+    }
     if (!(l.n >= z.cde && l.n <= z.cate && col >= z.de && col <= z.ate)) continue;
-    const zp = zs[i].padrao;
+    if (zs[i].apagar) break; // borracha: fica o ponto da carreira
     if (!zp) return zs[i].ponto;
     // Área com padrão: onde o desenho está vazio aparece o que estiver por baixo.
     const pd = c.padroes?.find((x) => x.id === zp.id);
@@ -627,6 +651,7 @@ export function celula(c: PecaCompilada, l: LinhaCompilada, col: number): PontoL
 
 function avisosZonas(m: ModeloReceita, c: PecaCompilada) {
   for (const z of c.peca.zonas) {
+    if (z.apagar || z.padrao) continue;
     const a = zonaAtual(z, c.colunas, c.linhas.length);
     const f = m.fantasias?.find((x) => x.id === z.ponto);
     const larg = a.ate - a.de + 1;
@@ -816,6 +841,7 @@ export function textoPeca(m: ModeloReceita, c: PecaCompilada): string[] {
     itens.push({ n: c.linhas.length + 0.5, ordem: 9, t: `Arrematar os ${metadeDaLinha(c, u, 'esq').depois} pts da metade esquerda e os ${metadeDaLinha(c, u, 'dir').depois} da direita.` });
   } else if (c.arremate) itens.push({ n: c.linhas.length + 0.5, ordem: 9, t: `Arrematar os ${c.arremate} pts.` });
   for (const z of c.peca.zonas) {
+    if (z.apagar) continue;
     const a = zonaAtual(z, c.colunas, c.linhas.length);
     if (a.cde > c.linhas.length) continue;
     const pd = z.padrao && m.padroes?.find((x) => x.id === z.padrao!.id);
