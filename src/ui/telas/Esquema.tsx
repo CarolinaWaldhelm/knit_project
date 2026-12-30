@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { fmt } from '../../core/calculos.ts';
-import { compilarTodas, fatorDeitada, medidasContorno, type MedidasContorno, type PecaCompilada, type TrechoLateral } from '../../core/livre.ts';
+import { compilarTodas, fatorDeitada, medidasContorno, type PecaCompilada } from '../../core/livre.ts';
 import type { ModeloReceita, VistaPeca } from '../../core/modelo.ts';
 import { Contorno, margensCotas } from '../componentes/Contorno.tsx';
 import { hrefRota } from '../rotas.ts';
@@ -15,28 +15,6 @@ const GRUPOS: { vista: VistaPeca; titulo: string }[] = [
 const FOLGA_CM = 6;
 const TOPO = 36;
 const BASE = 22;
-
-/** As medidas do desenho por extenso. */
-function listaMedidas(c: PecaCompilada, md: MedidasContorno): string[] {
-  const f = fatorDeitada(c);
-  const L: string[] = [`Altura total (no centro, da 1ª à última carreira): ${fmt(md.altura)} cm`];
-  const trecho = (t: TrechoLateral) =>
-    `${fmt(t.altura)} cm ${t.dx > 0.3 ? `diminuindo (a borda entra ${fmt(t.dx)} cm)` : t.dx < -0.3 ? `aumentando (a borda sai ${fmt(-t.dx)} cm)` : 'reta'}`;
-  const lateral = (ts: TrechoLateral[]) => ts.map(trecho).join(' + ');
-  if (md.simetrica) L.push(`Cada lateral, de baixo para cima: ${lateral(md.trechosEsq)}`);
-  else {
-    L.push(`Lateral esquerda, de baixo para cima: ${lateral(md.trechosEsq)}`);
-    L.push(`Lateral direita, de baixo para cima: ${lateral(md.trechosDir)}`);
-  }
-  const niveis = md.niveis.filter((n, i, xs) => i === 0 || i === xs.length - 1 || Math.abs(n.largura - xs[i - 1].largura) > 0.5);
-  const larg = niveis.map((n, i) => {
-    const onde = i === 0 ? 'na base' : i === niveis.length - 1 ? 'no topo' : `a ${fmt(n.y)} cm da base`;
-    return `${onde} ${fmt(n.largura)} cm${f < 1 ? ` (volta de ${fmt(n.largura / f)} cm)` : ''}`;
-  });
-  L.push(`Largura: ${larg.join(' · ')}`);
-  L.push(`Largura máxima: ${fmt(c.larguraMaxCm * f)} cm${f < 1 ? ` (volta de ${fmt(c.larguraMaxCm)} cm)` : ''}`);
-  return L;
-}
 
 /** Esquema 2D em escala: as peças de cada vista lado a lado, como ficam vestidas. */
 export function Esquema({ modelo: m }: { modelo: ModeloReceita }) {
@@ -92,16 +70,6 @@ export function Esquema({ modelo: m }: { modelo: ModeloReceita }) {
                 ))}
               </svg>
             </div>
-            {g.pecas.map((c) => {
-              const md = medidas.get(c.peca.id);
-              if (!md) return null;
-              return (
-                <div key={c.peca.id}>
-                  {g.pecas.length > 1 && <p className="campo__rotulo">{c.peca.nome}</p>}
-                  <ul className="medidas-peca">{listaMedidas(c, md).map((t) => <li key={t}>{t}</li>)}</ul>
-                </div>
-              );
-            })}
           </section>
         );
       })}

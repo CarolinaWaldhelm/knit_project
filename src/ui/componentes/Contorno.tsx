@@ -36,17 +36,10 @@ export function Contorno({ modelo: m, c, escala, cotas = true, x = 0, y = 0 }: {
           preserveAspectRatio="none" clipPath={`url(#${idClip})`} className="contorno__textura" />
       )}
       <path d={d} className="contorno__borda" />
-      {cotas && (
-        <g className="contorno__cotas">
-          <text x={sx(larguraTotal / 2)} y={sy(sobe ? 0 : H) + (sobe ? 14 : -6)} textAnchor="middle">
-            {rot(sobe ? larguraMontagem : larguraFinal)}
-          </text>
-          <text x={sx(larguraTotal / 2)} y={sy(sobe ? H : 0) + (sobe ? -6 : 14)} textAnchor="middle">
-            {rot(sobe ? larguraFinal : larguraMontagem)}
-          </text>
-        </g>
-      )}
-      {cotas && <Cotas md={medidasContorno(c)} H={H} sx={sx} sy={sy} larguraTotal={larguraTotal} pts1cm={g.ptsPorCm / f} />}
+      {cotas && <Cotas md={medidasContorno(c)} H={H} sx={sx} sy={sy} larguraTotal={larguraTotal} pts1cm={g.ptsPorCm / f} fixos={[
+        { lugares: [{ x: sx(larguraTotal / 2), y: sy(H) - 6, texto: rot(sobe ? larguraFinal : larguraMontagem) }] },
+        { lugares: [{ x: sx(larguraTotal / 2), y: sy(0) + 14, texto: rot(sobe ? larguraMontagem : larguraFinal) }] },
+      ]} />}
     </g>
   );
 }
@@ -54,61 +47,112 @@ export function Contorno({ modelo: m, c, escala, cotas = true, x = 0, y = 0 }: {
 /** Espaço (px) que as cotas pedem de cada lado do desenho. */
 export function margensCotas(md?: MedidasContorno): { esq: number; dir: number } {
   if (!md) return { esq: 0, dir: 60 };
-  return { esq: md.trechosEsq.length > 1 ? 34 : 8, dir: md.simetrica || md.trechosDir.length < 2 ? 46 : 76 };
+  return { esq: md.trechosEsq.length > 1 ? 50 : 8, dir: md.simetrica || md.trechosDir.length < 2 ? 46 : 92 };
+}
+
+/** Um rótulo e os lugares onde ele pode ficar, em ordem de preferência. */
+interface Lugar { x: number; y: number; ancora?: 'middle' | 'start' | 'end'; base?: 'auto' | 'hanging' | 'middle'; rot?: number; texto: string }
+interface Rotulo { lugares: Lugar[]; classe?: string; forte?: string }
+
+/** Caixa aproximada do texto (11px), já girada, para ver se encosta em outro. */
+function caixa(l: Lugar, forte = '') {
+  const w = (l.texto.length + forte.length) * 6.1 + 2;
+  const h = 12;
+  const x0 = l.ancora === 'start' ? 0 : l.ancora === 'end' ? -w : -w / 2;
+  const y0 = l.base === 'hanging' ? 0 : l.base === 'middle' ? -h / 2 : -h + 2;
+  const r = ((l.rot ?? 0) * Math.PI) / 180; const c = Math.cos(r); const s = Math.sin(r);
+  const xs: number[] = []; const ys: number[] = [];
+  for (const [px, py] of [[x0, y0], [x0 + w, y0], [x0, y0 + h], [x0 + w, y0 + h]]) {
+    xs.push(l.x + px * c - py * s); ys.push(l.y + px * s + py * c);
+  }
+  const dentro = (px: number, py: number) => {
+    const u = (px - l.x) * c + (py - l.y) * s; const v = -(px - l.x) * s + (py - l.y) * c;
+    return u > x0 + 1 && u < x0 + w - 1 && v > y0 + 1 && v < y0 + h - 1;
+  };
+  return { x1: Math.min(...xs), x2: Math.max(...xs), y1: Math.min(...ys), y2: Math.max(...ys), dentro };
+}
+
+type Segmento = [number, number, number, number];
+
+/** Põe os rótulos na ordem dada; cada um fica no primeiro lugar livre, ou some se não houver. */
+function posicionar(rs: Rotulo[], linhas: Segmento[]) {
+  const ocupadas: ReturnType<typeof caixa>[] = [];
+  const corta = (a: ReturnType<typeof caixa>) => linhas.some(([x1, y1, x2, y2]) => {
+    const n = Math.max(2, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 3));
+    for (let k = 0; k <= n; k++) if (a.dentro(x1 + ((x2 - x1) * k) / n, y1 + ((y2 - y1) * k) / n)) return true;
+    return false;
+  });
+  const bate = (a: ReturnType<typeof caixa>) => corta(a) || ocupadas.some((b) => a.x1 < b.x2 - 1 && a.x2 > b.x1 + 1 && a.y1 < b.y2 - 1 && a.y2 > b.y1 + 1);
+  const out: { l: Lugar; r: Rotulo }[] = [];
+  for (const r of rs) {
+    for (const l of r.lugares) {
+      const cx = caixa(l, r.forte ? r.forte + ' ' : '');
+      if (bate(cx)) continue;
+      ocupadas.push(cx); out.push({ l, r });
+      break;
+    }
+  }
+  return out;
 }
 
 /** Cotas: altura de cada trecho das laterais, altura total, larguras onde a forma muda e quanto cada diagonal entra. */
-function Cotas({ md, H, sx, sy, larguraTotal, pts1cm }: {
+function Cotas({ md, H, sx, sy, larguraTotal, pts1cm, fixos = [] }: {
   md?: MedidasContorno; H: number; sx: (cm: number) => number; sy: (cm: number) => number; larguraTotal: number;
   /** Pontos por cm do desenho (já considerando peça deitada); sem: não mostra pontos. */
   pts1cm?: number;
+  /** Larguras da base e do topo: sempre no lugar, os outros desviam delas. */
+  fixos?: Rotulo[];
 }) {
-  if (!md) return null;
+  if (!md) return <g className="contorno__cotas">{fixos.map((r, i) => <text key={i} x={r.lugares[0].x} y={r.lugares[0].y} textAnchor="middle">{r.lugares[0].texto}</text>)}</g>;
   const tick = 4;
+  // Rótulos por prioridade: os primeiros ficam no melhor lugar; os outros desviam ou somem.
+  const linhas: Segmento[] = [];
+  for (const pts of [md.esquerda, md.direita]) for (let k = 1; k < pts.length; k++) linhas.push([sx(pts[k - 1].x), sy(pts[k - 1].y), sx(pts[k].x), sy(pts[k].y)]);
+  const total: Rotulo[] = []; const alturas: Rotulo[] = []; const larguras: Rotulo[] = []; const recuos: Rotulo[] = []; const diags: Rotulo[] = [];
   const cadeia = (lado: 'esq' | 'dir', pts: { y: number }[], x: number) => {
     const ys = [...new Set(pts.map((p) => p.y))].sort((a, b) => a - b);
+    linhas.push([x, sy(ys[0]), x, sy(ys[ys.length - 1])]);
+    ys.slice(1).forEach((y, i) => {
+      const a = ys[i];
+      if (y - a < 0.05) return;
+      // Texto em pé, ao longo da cota (como num molde); sem espaço, vai mais para fora.
+      const ty = (sy(a) + sy(y)) / 2;
+      const d = lado === 'esq' ? -1 : 1;
+      const base = lado === 'esq' ? 'auto' : 'hanging';
+      const texto = `${fmt(y - a)} cm`;
+      alturas.push({ classe: 'contorno__alt', lugares: [6, 20, 34].map((o) => ({ x: x + d * o, y: ty, rot: -90, base, texto } as Lugar)) });
+    });
     return (
       <g className="contorno__cadeia">
         <line x1={x} x2={x} y1={sy(ys[0])} y2={sy(ys[ys.length - 1])} />
         {ys.map((y) => <line key={y} x1={x - tick} x2={x + tick} y1={sy(y)} y2={sy(y)} />)}
-        {ys.slice(1).map((y, i) => {
-          const a = ys[i];
-          if (y - a < 0.05 || Math.abs(sy(a) - sy(y)) < 26) return null;
-          // Texto em pé, ao longo da cota (como num molde).
-          const tx = lado === 'esq' ? x - 6 : x + 6;
-          const ty = (sy(a) + sy(y)) / 2;
-          return (
-            <text key={y} x={tx} y={ty} textAnchor="middle" transform={`rotate(-90 ${tx} ${ty})`} dominantBaseline={lado === 'esq' ? 'auto' : 'hanging'}>
-              {fmt(y - a)} cm
-            </text>
-          );
-        })}
       </g>
     );
   };
   const minX = Math.min(...md.esquerda.map((p) => p.x));
   const maxX = Math.max(...md.direita.map((p) => p.x));
   const cadeiaDir = !md.simetrica && md.trechosDir.length > 1;
-  const xTotal = sx(Math.max(maxX, larguraTotal)) + (cadeiaDir ? 44 : 16);
+  const xTotal = sx(Math.max(maxX, larguraTotal)) + (cadeiaDir ? 58 : 16);
+  total.push({ classe: 'contorno__tot', forte: `${fmt(H)} cm`, lugares: [{ x: xTotal + 6, y: sy(H / 2), rot: -90, base: 'hanging', texto: 'altura total' }] });
   // Larguras nos níveis internos, só onde mudam.
   const internos: typeof md.niveis = [];
   let ultima = md.niveis[0]?.largura;
-  let ultimoY = sy(md.niveis[0]?.y ?? 0);
   for (const n of md.niveis.slice(1, -1)) {
-    // Só onde a largura muda, e sem encostar no rótulo anterior nem no do topo.
-    if (Math.abs(n.largura - ultima) > 0.5 && Math.abs(sy(n.y) - ultimoY) > 16 && Math.abs(sy(n.y) - sy(H)) > 16) {
+    if (Math.abs(n.largura - ultima) > 0.5 && Math.abs(sy(n.y) - sy(H)) > 16 && Math.abs(sy(n.y) - sy(0)) > 16) {
       internos.push(n);
-      ultimoY = sy(n.y);
+      const tx = (sx(n.xe) + sx(n.xd)) / 2; const texto = `${fmt(n.largura)} cm`;
+      larguras.push({ classe: 'contorno__larg', lugares: [{ x: tx, y: sy(n.y) - 4, texto }, { x: tx, y: sy(n.y) + 4, base: 'hanging', texto }, { x: tx, y: sy(n.y) - 16, texto }, { x: tx, y: sy(n.y) + 16, base: 'hanging', texto }] });
     }
     ultima = n.largura;
   }
-  // Cada diagonal: comprimento ao longo da borda (por fora) e quanto ela entra, numa cota horizontal
-  // na altura da ponta mais estreita, da quina até a largura maior.
+  // Cada diagonal: comprimento ao longo da borda e quanto ela entra, numa cota horizontal
+  // na altura da ponta mais estreita, da quina até a largura maior. Duas diagonais com a mesma ponta e o
+  // mesmo recuo (cintura em losango) dividem uma cota só.
   const cx = sx(larguraTotal / 2);
   const cy = sy(H / 2);
+  const feitos = new Set<string>();
   const diagonais = (lado: 'esq' | 'dir') => {
     const pts = lado === 'esq' ? md.esquerda : md.direita;
-    // Trechos inclinados seguidos, no mesmo sentido (ex.: arremate da cava + diminuições), viram uma diagonal só.
     const corridas: { a: typeof pts[0]; p: typeof pts[0]; comp: number }[] = [];
     for (let k = 1; k < pts.length; k++) {
       const a = pts[k - 1]; const b = pts[k];
@@ -120,74 +164,77 @@ function Cotas({ md, H, sx, sy, larguraTotal, pts1cm }: {
     }
     return corridas.map(({ a, p, comp }, i) => {
       const dx = Math.abs(p.x - a.x);
-      const dy = p.y - a.y;
       if (dx < 0.3) return null;
       const [x1, y1, x2, y2] = [sx(a.x), sy(a.y), sx(p.x), sy(p.y)];
       let ang = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
       if (ang > 90) ang -= 180;
       if (ang < -90) ang += 180;
       const len = Math.hypot(x2 - x1, y2 - y1);
-      // Normal apontando para fora da peça (para longe do centro).
       let nx = -(y2 - y1) / len; let ny = (x2 - x1) / len;
       if (nx * ((x1 + x2) / 2 - cx) + ny * ((y1 + y2) / 2 - cy) < 0) { nx = -nx; ny = -ny; }
-      // Ponta estreita: a que está mais para dentro.
       const estreitaEmCima = lado === 'esq' ? p.x > a.x : p.x < a.x;
       const [n, w] = estreitaEmCima ? [p, a] : [a, p];
       const yN = sy(n.y);
-      const cm = `${fmt(dx)} cm`;
-      const pt = pts1cm ? `${Math.round(dx * pts1cm)} pts` : '';
-      // Cabe numa linha? Senão, os pontos vão do outro lado da linha da cota e o comprimento da diagonal vai para dentro.
-      const cabe = !pt || (cm.length + pt.length + 3) * 6 < Math.abs(sx(w.x) - sx(n.x));
-      const off = cabe ? 11 : -11;
-      const mx = (x1 + x2) / 2 + nx * off; const my = (y1 + y2) / 2 + ny * off;
+      const mx = (x1 + x2) / 2; const my = (y1 + y2) / 2;
+      const tc = `${fmt(comp)} cm`;
+      // Peça simétrica: as medidas das diagonais só do lado esquerdo (o direito é igual).
+      const rotular = !(md.simetrica && lado === 'dir');
+      if (rotular) diags.push({ classe: 'contorno__dg', lugares: [10, 16, 22, -10, -16, -22].map((o) => ({ x: mx + nx * o, y: my + ny * o, rot: ang, base: 'middle', texto: tc } as Lugar)) });
+      const chave = `${lado}:${n.x.toFixed(2)}:${n.y.toFixed(2)}:${w.x.toFixed(2)}`;
+      const repetida = feitos.has(chave);
+      feitos.add(chave);
+      if (!repetida) linhas.push([sx(n.x), yN, sx(w.x), yN]);
+      if (!repetida && rotular) {
+        const cm = `${fmt(dx)} cm`;
+        const pt = pts1cm ? ` · ${Math.round(dx * pts1cm)} pts` : '';
+        const tx = (sx(n.x) + sx(w.x)) / 2;
+        // Encostado na linha, do lado de fora da diagonal; senão do outro lado; por último, só os cm.
+        const f = estreitaEmCima ? -1 : 1;
+        const bF = estreitaEmCima ? 'auto' : 'hanging'; const bD = estreitaEmCima ? 'hanging' : 'auto';
+        // Encostado na linha (fora, dentro), senão ao lado da ponta, dentro da peça; por último, só os cm.
+        const lado1 = lado === 'esq' ? 'start' : 'end'; const xp = sx(n.x) + (lado === 'esq' ? 4 : -4);
+        const op = (t: string): Lugar[] => [
+          { x: tx, y: yN + 4 * f, base: bF, texto: t }, { x: tx, y: yN - 4 * f, base: bD, texto: t },
+          { x: xp, y: yN - 3, ancora: lado1, texto: t }, { x: xp, y: yN + 3, ancora: lado1, base: 'hanging', texto: t },
+        ];
+        recuos.push({ classe: 'contorno__dg', lugares: [...op(cm + pt), ...op(cm)] });
+      }
       return (
-        <g key={`${lado}${i}`} className="contorno__diag">
-          {Math.abs(y2 - y1) >= 18 && (
-            <text x={mx} y={my} textAnchor="middle" dominantBaseline="middle" transform={`rotate(${ang} ${mx} ${my})`}>
-              {fmt(comp)} cm
-            </text>
-          )}
-          <g className="contorno__recuo">
-            <line x1={sx(n.x)} x2={sx(w.x)} y1={yN} y2={yN} />
-            <line x1={sx(w.x)} x2={sx(w.x)} y1={sy(w.y)} y2={yN} className="contorno__chamada" />
-            <line x1={sx(n.x)} x2={sx(n.x)} y1={yN - 3} y2={yN + 3} />
-            <line x1={sx(w.x)} x2={sx(w.x)} y1={yN - 3} y2={yN + 3} />
-            {(() => {
-              const tx = (sx(n.x) + sx(w.x)) / 2;
-              const fora = estreitaEmCima ? -4 : 4; const base = estreitaEmCima ? 'auto' : 'hanging';
-              if (cabe || !pt) return <text x={tx} y={yN + fora} textAnchor="middle" dominantBaseline={base}>{pt ? `${cm} · ${pt}` : cm}</text>;
-              return (
-                <>
-                  <text x={tx} y={yN + fora} textAnchor="middle" dominantBaseline={base}>{cm}</text>
-                  <text x={tx} y={yN - fora} textAnchor="middle" dominantBaseline={estreitaEmCima ? 'hanging' : 'auto'}>{pt}</text>
-                </>
-              );
-            })()}
-          </g>
+        <g key={`${lado}${i}`} className="contorno__recuo">
+          {!repetida && <line x1={sx(n.x)} x2={sx(w.x)} y1={yN} y2={yN} />}
+          <line x1={sx(w.x)} x2={sx(w.x)} y1={sy(w.y)} y2={yN} className="contorno__chamada" />
+          {!repetida && <line x1={sx(n.x)} x2={sx(n.x)} y1={yN - 3} y2={yN + 3} />}
+          {!repetida && <line x1={sx(w.x)} x2={sx(w.x)} y1={yN - 3} y2={yN + 3} />}
         </g>
       );
     });
   };
+  const linhasEsq = md.trechosEsq.length > 1 && cadeia('esq', md.esquerda, sx(minX) - 14);
+  const linhasDir = cadeiaDir && cadeia('dir', md.direita, sx(maxX) + 14);
+  const dEsq = diagonais('esq'); const dDir = diagonais('dir');
+  const postos = posicionar([...fixos, ...total, ...alturas, ...recuos, ...larguras, ...diags], linhas);
   return (
     <g className="contorno__cotas">
-      {md.trechosEsq.length > 1 && cadeia('esq', md.esquerda, sx(minX) - 14)}
-      {cadeiaDir && cadeia('dir', md.direita, sx(maxX) + 14)}
+      {linhasEsq}
+      {linhasDir}
       <g className="contorno__cadeia contorno__total">
         <line x1={xTotal} x2={xTotal} y1={sy(0)} y2={sy(H)} />
         <line x1={xTotal - tick} x2={xTotal + tick} y1={sy(0)} y2={sy(0)} />
         <line x1={xTotal - tick} x2={xTotal + tick} y1={sy(H)} y2={sy(H)} />
-        <text x={xTotal + 6} y={sy(H / 2)} textAnchor="middle" dominantBaseline="hanging" transform={`rotate(-90 ${xTotal + 6} ${sy(H / 2)})`}>
-          <tspan className="contorno__forte">{fmt(H)} cm</tspan> altura total
-        </text>
       </g>
       {internos.map((n) => (
         <g key={n.y} className="contorno__nivel">
           <line x1={sx(n.xe)} x2={sx(n.xd)} y1={sy(n.y)} y2={sy(n.y)} />
-          <text x={(sx(n.xe) + sx(n.xd)) / 2} y={sy(n.y) - 4} textAnchor="middle">{fmt(n.largura)} cm</text>
         </g>
       ))}
-      {diagonais('esq')}
-      {diagonais('dir')}
+      {dEsq}
+      {dDir}
+      {postos.map(({ l, r }, i) => (
+        <text key={i} className={r.classe} x={l.x} y={l.y} textAnchor={l.ancora ?? 'middle'} dominantBaseline={l.base ?? 'auto'}
+          transform={l.rot ? `rotate(${l.rot} ${l.x} ${l.y})` : undefined}>
+          {r.forte && <tspan className="contorno__forte">{r.forte} </tspan>}{l.texto}
+        </text>
+      ))}
     </g>
   );
 }
