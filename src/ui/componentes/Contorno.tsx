@@ -1,5 +1,5 @@
 import { useId, useMemo } from 'react';
-import { celula, contorno, fatorDeitada, larguraDesenhoCm, medidasContorno, type MedidasContorno, type PecaCompilada } from '../../core/livre.ts';
+import { celula, contorno, fatorDeitada, inicioParte, larguraDesenhoCm, medidasContorno, type MedidasContorno, type PecaCompilada } from '../../core/livre.ts';
 import { fmt } from '../../core/calculos.ts';
 import type { ModeloReceita } from '../../core/modelo.ts';
 
@@ -20,12 +20,14 @@ export function Contorno({ modelo: m, c, escala, cotas = true, x = 0, y = 0 }: {
   const sy = (cm: number) => y + (H - cm) * escala; // SVG: y cresce para baixo
   const d = pts.map((p, i) => `${i ? 'L' : 'M'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(' ') + 'Z';
   const sobe = c.peca.direcao === 'baixo_para_cima';
-  const f = fatorDeitada(c);
-  const larguraMontagem = (c.montagem / g.ptsPorCm) * f;
+  // Em redondo o desenho é uma parte da volta (frente ou costas), em tamanho real.
+  const k = c.parteDesenho ?? 0;
+  const pm = c.partesMontagem;
+  const f = pm ? 1 : fatorDeitada(c);
   const ultima = c.linhas[c.linhas.length - 1];
-  const larguraFinal = ultima ? (ultima.depois / g.ptsPorCm) * f : larguraMontagem;
+  const larguraMontagem = ((pm ? pm[k].n : c.montagem) / g.ptsPorCm) * f;
+  const larguraFinal = ultima ? (((pm ? ultima.partes![k].n : ultima.depois)) / g.ptsPorCm) * f : larguraMontagem;
   const larguraTotal = larguraDesenhoCm(c);
-  // Em redondo o desenho é o tubo deitado: mostra a largura deitada e a volta inteira.
   const rot = (w: number) => (f < 1 ? `${fmt(w)} cm · volta de ${fmt(w / f)} cm` : `${fmt(w)} cm`) + ` · ${Math.round((w / f) * g.ptsPorCm)} pts`;
   return (
     <g className="contorno">
@@ -290,7 +292,9 @@ function desenharPontos(m: ModeloReceita, c: PecaCompilada): string | undefined 
   const L = c.linhas.length;
   if (typeof document === 'undefined' || !L || !c.colunas || L * c.colunas > 400_000) return undefined;
   const cv = document.createElement('canvas');
-  cv.width = c.colunasFrente ?? c.colunas; cv.height = L;
+  const ini = inicioParte(c);
+  const k = c.parteDesenho ?? 0;
+  cv.width = c.partesMontagem ? (k === 1 ? c.colunas - ini : c.colunasFrente ?? c.colunas) : c.colunas; cv.height = L;
   const ctx = cv.getContext('2d');
   if (!ctx) return undefined;
   const cores = new Map<string, string>();
@@ -299,13 +303,13 @@ function desenharPontos(m: ModeloReceita, c: PecaCompilada): string | undefined 
   let algo = false;
   c.linhas.forEach((l, i) => {
     const yy = sobe ? L - 1 - i : i;
-    // Em redondo, o desenho é a frente: só a primeira parte de cada carreira.
-    const t = l.partes ? l.partes[0] : { esq: l.esq, n: l.depois };
+    // Em redondo, o desenho é uma parte (frente ou costas) de cada carreira.
+    const t = l.partes ? l.partes[k] : { esq: l.esq, n: l.depois };
     for (let col = t.esq; col < t.esq + t.n; col++) {
       const p = celula(c, l, col);
       if (!p || p === 'meia' || p === 'pb' || p === 'mpa' || p === 'pa' || p === 'pbx') continue;
       ctx.fillStyle = cores.get(p) ?? (p === 'trico' ? 'rgba(90, 50, 65, 0.2)' : 'rgba(90, 50, 65, 0.1)');
-      ctx.fillRect(col, yy, 1, 1);
+      ctx.fillRect(col - ini, yy, 1, 1);
       algo = true;
     }
   });

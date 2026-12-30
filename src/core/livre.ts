@@ -194,11 +194,24 @@ export interface PecaCompilada {
   /** Em redondo: a montagem em frente e costas, e quantas colunas a frente ocupa na grade. */
   partesMontagem?: Parte[];
   colunasFrente?: number;
+  /** Em redondo: qual parte o desenho mostra (0 = frente, padrão; 1 = costas). */
+  parteDesenho?: 0 | 1;
+}
+
+/** Em redondo: o mesmo resultado, para desenhar a frente (0) ou as costas (1). */
+export function vistaParte(c: PecaCompilada, k: 0 | 1): PecaCompilada {
+  return { ...c, parteDesenho: k };
+}
+
+/** Coluna da grade onde começa a parte desenhada (as costas vêm depois da frente e de 1 coluna vazia). */
+export function inicioParte(c: PecaCompilada): number {
+  return c.partesMontagem && c.parteDesenho === 1 ? (c.colunasFrente ?? 0) + 1 : 0;
 }
 
 /** Largura do desenho da peça em cm: em redondo, só a frente (o tubo deitado). */
 export function larguraDesenhoCm(c: PecaCompilada): number {
   if (!c.gauge) return 0;
+  if (c.partesMontagem && c.parteDesenho === 1) return (c.colunas - inicioParte(c)) / c.gauge.ptsPorCm;
   return (c.colunasFrente ?? c.colunas * fatorDeitada(c)) / c.gauge.ptsPorCm;
 }
 
@@ -898,9 +911,11 @@ export function contorno(c: PecaCompilada): { x: number; y: number }[] {
   const y = (n: number) => (c.peca.direcao === 'baixo_para_cima' ? n / g.carrPorCm : H - n / g.carrPorCm);
   // Em redondo: a frente (o tubo deitado), com a forma que as mudanças dela dão.
   const f = c.partesMontagem ? 1 : fatorDeitada(c);
-  const x = (col: number) => (col / g.ptsPorCm) * f;
+  const ini = inicioParte(c);
+  const x = (col: number) => ((col - ini) / g.ptsPorCm) * f;
+  const k = c.parteDesenho ?? 0;
   const esqs = c.partesMontagem
-    ? [{ n: 0, esq: c.partesMontagem[0].esq, pts: c.partesMontagem[0].n }, ...c.linhas.map((l) => ({ n: l.n, esq: l.partes![0].esq, pts: l.partes![0].n }))]
+    ? [{ n: 0, esq: c.partesMontagem[k].esq, pts: c.partesMontagem[k].n }, ...c.linhas.map((l) => ({ n: l.n, esq: l.partes![k].esq, pts: l.partes![k].n }))]
     : [{ n: 0, esq: c.esqMontagem, pts: c.montagem }, ...c.linhas.map((l) => ({ n: l.n, esq: l.esq, pts: l.depois }))];
   const esquerda = esqs.map((r) => ({ x: x(r.esq), y: y(r.n) }));
   const direita = esqs.map((r) => ({ x: x(r.esq + r.pts), y: y(r.n) })).reverse();

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { fmt } from '../../core/calculos.ts';
-import { compilarTodas, fatorDeitada, larguraDesenhoCm, medidasContorno, type PecaCompilada } from '../../core/livre.ts';
+import { compilarTodas, larguraDesenhoCm, medidasContorno, vistaParte, type PecaCompilada } from '../../core/livre.ts';
 import type { ModeloReceita, VistaPeca } from '../../core/modelo.ts';
 import { Contorno, margensCotas } from '../componentes/Contorno.tsx';
 import { hrefRota } from '../rotas.ts';
@@ -18,7 +18,11 @@ const BASE = 22;
 
 /** Esquema 2D em escala: as peças de cada vista lado a lado, como ficam vestidas. */
 export function Esquema({ modelo: m }: { modelo: ModeloReceita }) {
-  const comp = useMemo(() => compilarTodas(m).filter((c) => c.gauge && c.linhas.length), [m]);
+  // Peças em redondo aparecem em duas partes, frente e costas, lado a lado.
+  const comp = useMemo(() => compilarTodas(m).filter((c) => c.gauge && c.linhas.length)
+    .flatMap((c) => (c.partesMontagem ? [vistaParte(c, 0), vistaParte(c, 1)] : [c])), [m]);
+  const nome = (c: PecaCompilada) => c.peca.nome + (c.partesMontagem ? (c.parteDesenho === 1 ? ' · costas' : ' · frente') : '');
+  const chave = (c: PecaCompilada) => `${c.peca.id}-${c.parteDesenho ?? 0}`;
   if (!comp.length) {
     return (
       <section className="cartao">
@@ -29,8 +33,8 @@ export function Esquema({ modelo: m }: { modelo: ModeloReceita }) {
     );
   }
   const deitada = (c: PecaCompilada) => larguraDesenhoCm(c);
-  const medidas = new Map(comp.map((c) => [c.peca.id, medidasContorno(c)]));
-  const margem = (c: PecaCompilada) => margensCotas(medidas.get(c.peca.id));
+  const medidas = new Map(comp.map((c) => [chave(c), medidasContorno(c)]));
+  const margem = (c: PecaCompilada) => margensCotas(medidas.get(chave(c)));
   const largura = (cs: PecaCompilada[]) => cs.reduce((s, c) => s + deitada(c), 0) + FOLGA_CM * Math.max(0, cs.length - 1);
   const margens = (cs: PecaCompilada[]) => cs.reduce((s, c) => s + margem(c).esq + margem(c).dir, 0);
   const grupos = GRUPOS.map((g) => ({ ...g, pecas: comp.filter((c) => c.peca.vista === g.vista) })).filter((g) => g.pecas.length);
@@ -44,7 +48,7 @@ export function Esquema({ modelo: m }: { modelo: ModeloReceita }) {
       <section className="cartao">
         <h2>Esquema em escala</h2>
         <p className="descricao">
-          Medidas calculadas pela amostra. As áreas coloridas são os pontos fantasia. Peças em redondo aparecem deitadas (metade da volta). Escala: 10 cm = {fmt(10 * escala, 0)} px.
+          Medidas calculadas pela amostra. As áreas coloridas são os pontos fantasia. Peças em redondo aparecem em duas partes: frente e costas. Escala: 10 cm = {fmt(10 * escala, 0)} px.
         </p>
       </section>
       {grupos.map((g) => {
@@ -52,7 +56,7 @@ export function Esquema({ modelo: m }: { modelo: ModeloReceita }) {
         const posicoes = g.pecas.map((c) => {
           const mg = margem(c);
           const px = x + mg.esq;
-          x = px + deitada(c) * escala + mg.dir + (fatorDeitada(c) < 1 ? 60 : 0) + (FOLGA_CM * escala) / 2;
+          x = px + deitada(c) * escala + mg.dir + (FOLGA_CM * escala) / 2;
           return px;
         });
         const h = Math.max(...g.pecas.map((c) => c.alturaCm)) * escala;
@@ -61,10 +65,10 @@ export function Esquema({ modelo: m }: { modelo: ModeloReceita }) {
             <h2>{g.titulo}</h2>
             <div className="vista-esquema__rolagem">
               <svg width={x} height={h + TOPO + BASE} role="img"
-                aria-label={`${g.titulo}: ${g.pecas.map((c) => `${c.peca.nome}, ${fmt(c.larguraMaxCm)} por ${fmt(c.alturaCm)} cm`).join('; ')}`}>
+                aria-label={`${g.titulo}: ${g.pecas.map((c) => `${nome(c)}, ${fmt(larguraDesenhoCm(c))} por ${fmt(c.alturaCm)} cm`).join('; ')}`}>
                 {g.pecas.map((c, i) => (
-                  <g key={c.peca.id}>
-                    <text className="vista-esquema__nome" x={posicoes[i] - margem(c).esq} y={12}>{c.peca.nome}{c.peca.direcao === 'cima_para_baixo' ? ' ↓' : ' ↑'}</text>
+                  <g key={chave(c)}>
+                    <text className="vista-esquema__nome" x={posicoes[i] - margem(c).esq} y={12}>{nome(c)}{c.peca.direcao === 'cima_para_baixo' ? ' ↓' : ' ↑'}</text>
                     <Contorno modelo={m} c={c} escala={escala} x={posicoes[i]} y={TOPO + h - c.alturaCm * escala} />
                   </g>
                 ))}
