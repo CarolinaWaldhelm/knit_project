@@ -165,6 +165,11 @@ test('fio: peso da amostra → gramas, metros e novelos', async () => {
   const s = estimarFio({ ...m, fio: { ...m.fio, rotulo: undefined } });
   assert.equal(s.comprar, undefined);
   assert.deepEqual(s.falta, ['rotulo']);
+  // só a metragem do novelo + TEX: o peso do novelo sai pelo TEX (100 m × 500 tex = 50 g)
+  const so = estimarFio({ ...m, fio: { ...m.fio, tex: 500, rotulo: { metros: 100, gramas: 0 } } });
+  assert.equal(so.gramasNovelo, 50);
+  assert.equal(so.comprar, e.comprar);
+  assert.ok(Math.abs(so.partes[0].novelos! - (so.partes[0].gramas! * 1.1) / 50) < 1e-9);
   const r = gerarResumo(m, gerarMolde(m));
   assert.match(r, /Fio estimado: ≈ \d+ g \/ \d+ m → \d+ novelos? de 50 g \(com 10% de margem\)/);
 });

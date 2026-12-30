@@ -56,7 +56,7 @@ export function Setup({ modelo: m, d, atualizar }: { modelo: ModeloReceita; d: D
           onChange={(n) => atualizar((x) => ({ ...x, ferramenta: { ...x.ferramenta, diametroMm: n ?? 0 } }))} />
         <CampoNumero rotulo="TEX da linha" min={1} valor={texAtual}
           dica="Vem na embalagem da lã."
-          onChange={(tex) => atualizar((x) => ({ ...x, fio: { ...x.fio, tex, rotulo: tex ? x.fio.rotulo : undefined } }))} />
+          onChange={(tex) => atualizar((x) => ({ ...x, fio: { ...x.fio, tex } }))} />
         {!calcAberta && <button type="button" className="link setup__calc" onClick={() => setCalcAberta(true)}>Não sabe o TEX? Calcule aqui</button>}
         {calcAberta && (
           <CalculadoraTex onFechar={() => setCalcAberta(false)} onUsar={(tex) => {

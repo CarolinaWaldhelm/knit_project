@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fmt } from '../../core/calculos.ts';
 import { estimarFio } from '../../core/fio.ts';
-import { CartaoFio } from '../componentes/CartaoFio.tsx';
+import { RolosDeLa } from '../componentes/RolosDeLa.tsx';
 import { compilarPeca, compilarTodas, gaugeDaPeca, reescalarPeca } from '../../core/livre.ts';
 import type { Fantasia, ModeloReceita, VistaPeca } from '../../core/modelo.ts';
 import { novoId, repositorio } from '../../storage/indexeddb.ts';
@@ -47,6 +47,7 @@ export function Pecas({ modelo: m, atualizar, avisar }: { modelo: ModeloReceita;
 
   return (
     <div className="setup">
+      {comp.some((c) => c.linhas.length > 0) && <RolosDeLa modelo={m} est={fio} atualizar={atualizar} />}
       {m.derivadoDe && (
         <section className="cartao cartao--destaque">
           <h2>Adaptação de “{m.derivadoDe.nome}”</h2>
@@ -113,7 +114,6 @@ export function Pecas({ modelo: m, atualizar, avisar }: { modelo: ModeloReceita;
         </form>
       </section>
 
-      {comp.length > 0 && <CartaoFio est={fio} modeloId={m.id} />}
     </div>
   );
 }

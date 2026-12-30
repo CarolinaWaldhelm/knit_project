@@ -123,8 +123,8 @@ function PadronagemNaPeca({ modelo: m, peca, ed, avisar }: { modelo: ModeloRecei
   const [tam, setTam] = useState<number>();
   const [ferramenta, setFerramenta] = useState<Ferramenta>('colar');
   const [chave, setChave] = useState<string>();
-  const [espPts, setEspPts] = useState<number | undefined>(4);
-  const [espCarr, setEspCarr] = useState<number | undefined>(4);
+  // Espaço do "Preencher a peça" (fixo: o resto é manual).
+  const espPts = 4, espCarr = 4;
   const [selId, setSelId] = useState<string>();
   const gesto = useRef<{ id?: string; ancora?: Cel; inicio: Cel; juntar: string } | undefined>(undefined);
   const comp = useMemo(() => compilarPeca(m, peca), [m, peca]);
@@ -244,11 +244,11 @@ function PadronagemNaPeca({ modelo: m, peca, ed, avisar }: { modelo: ModeloRecei
     ed.atualizar((x) => {
       const r = noProjeto(x);
       const pd = r.modelo.padroes!.find((y) => y.id === r.id)!;
-      const pos = centralizarPadrao(pd, espPts ?? 0, espCarr ?? 0, comp.colunas, N - de + 1);
+      const pos = centralizarPadrao(pd, espPts, espCarr, comp.colunas, N - de + 1);
       return comZonas(r.modelo, (zs) => [...zs, {
         id: novoId(), ponto: '', carreiras: { de, ate: N }, colunas: { de: 0, ate: comp.colunas - 1 },
         ref: { colunas: comp.colunas, carreiras: N },
-        padrao: { id: pd.id, espacoPts: espPts ?? 0, espacoCarr: espCarr ?? 0, alternar: false, ...pos },
+        padrao: { id: pd.id, espacoPts: espPts, espacoCarr: espCarr, alternar: false, ...pos },
       }]);
     });
     avisar(`${op.pd.nome} em toda a peça`);
@@ -296,6 +296,7 @@ function PadronagemNaPeca({ modelo: m, peca, ed, avisar }: { modelo: ModeloRecei
             <p className="campo__dica">{DICA[ferramenta]}</p>
           </>
         )}
+        <Grade modelo={m} c={comp} tamanho={T} contorno={ferramenta === 'colar' ? selArea : undefined} onPonteiro={opcoes.length && ferramenta !== 'rolar' ? toque : undefined} />
         {selArea && ferramenta === 'colar' && (
           <div className="setas-padrao" role="group" aria-label="Mover o desenho selecionado">
             <span className="campo__dica">Desenho selecionado: coluna {sel!.padrao!.ancora!.col + 1}, carreira {sel!.padrao!.ancora!.n}</span>
@@ -311,11 +312,8 @@ function PadronagemNaPeca({ modelo: m, peca, ed, avisar }: { modelo: ModeloRecei
             </span>
           </div>
         )}
-        <Grade modelo={m} c={comp} tamanho={T} contorno={ferramenta === 'colar' ? selArea : undefined} onPonteiro={opcoes.length && ferramenta !== 'rolar' ? toque : undefined} />
         {opcoes.length > 0 && (
           <div className="preencher-padrao">
-            <CampoNumero rotulo="Espaço entre eles" unidade="pts" inteiro min={0} valor={espPts} onChange={setEspPts} />
-            <CampoNumero rotulo="Entre fileiras" unidade="carr" inteiro min={0} valor={espCarr} onChange={setEspCarr} />
             <button type="button" className="botao" onClick={preencher}>Preencher a peça</button>
           </div>
         )}

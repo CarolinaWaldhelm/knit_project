@@ -597,8 +597,15 @@ input, select, textarea { font-size: max(16px, 1em); }
 .segmentos { display: inline-flex; border: 1px solid var(--borda); border-radius: 999px; padding: 3px; background: var(--fundo); }
 .segmentos button { border: 0; background: none; border-radius: 999px; padding: 8px 14px; min-height: 40px; cursor: pointer; font-weight: 600; color: var(--suave); }
 .segmentos button.is-ativo { background: var(--primaria); color: #fff; }
-.preencher-padrao { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; margin-top: 12px; }
-@media (max-width: 520px) { .preencher-padrao { grid-template-columns: 1fr 1fr; } .preencher-padrao .botao { grid-column: 1 / -1; } }
+.preencher-padrao { display: flex; gap: 10px; margin-top: 12px; }
 .link--perigo { color: var(--erro); margin-top: 10px; justify-self: start; }
-.setas-padrao { display: flex; justify-content: space-between; align-items: center; gap: 6px 10px; flex-wrap: wrap; margin-bottom: 8px; padding: 6px 10px; border: 1px dashed var(--primaria); border-radius: 12px; }
+.setas-padrao { display: flex; justify-content: space-between; align-items: center; gap: 6px 10px; flex-wrap: wrap; margin-top: 8px; padding: 6px 10px; border: 1px dashed var(--primaria); border-radius: 12px; }
 .setas-padrao .botao { min-width: 44px; font-size: 1.1rem; }
+.rolos__topo { display: grid; grid-template-columns: auto 1fr; gap: 12px 20px; align-items: center; }
+@media (max-width: 520px) { .rolos__topo { grid-template-columns: 1fr; } }
+.rolos__numero { margin: 0; display: flex; align-items: baseline; gap: 8px; }
+.rolos__numero strong { font-size: 2.6rem; line-height: 1; color: var(--primaria); }
+.rolos__numero span { font-weight: 600; }
+.rolos__pecas { list-style: none; margin: 10px 0 4px; padding: 0; display: grid; gap: 4px; }
+.rolos__pecas li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--borda); }
+.rolos__pecas li span:last-child { font-weight: 600; }

@@ -27,7 +27,8 @@ export function pontosDaPeca(c: PecaCompilada): number {
   return c.linhas.reduce((s, l) => s + (l.antes + l.depois) / 2, c.linhas.length ? c.montagem : 0);
 }
 
-export interface ParteFio { nome: string; pontos: number; gramas?: number }
+/** novelos: quanto da peça em novelos, já com a margem (sem arredondar). */
+export interface ParteFio { nome: string; pontos: number; gramas?: number; novelos?: number }
 
 export interface EstimativaFio {
   partes: ParteFio[];
@@ -77,11 +78,14 @@ export function estimarFio(m: ModeloReceita, saida?: SaidaMolde): EstimativaFio 
   const temGramas = partes.length > 0 && partes.every((p) => p.gramas !== undefined);
   if (!temGramas) falta.push('peso_amostra');
   const gramas = temGramas ? partes.reduce((t, p) => t + p.gramas!, 0) : undefined;
-  const rot = m.fio.rotulo && m.fio.rotulo.metros > 0 && m.fio.rotulo.gramas > 0 ? m.fio.rotulo : undefined;
-  const tex = m.fio.tex ?? (rot ? texDoRotulo(rot.metros, rot.gramas) : undefined);
-  if (!rot) falta.push('rotulo');
+  // Rótulo do novelo: basta o peso ou a metragem (o outro sai pelo TEX).
+  const rm = m.fio.rotulo?.metros ?? 0, rg = m.fio.rotulo?.gramas ?? 0;
+  const tex = m.fio.tex ?? (rm > 0 && rg > 0 ? texDoRotulo(rm, rg) : undefined);
+  const gramasNovelo = rg > 0 ? rg : rm > 0 && tex ? (rm * tex) / 1000 : undefined;
+  if (!gramasNovelo) falta.push('rotulo');
   const metros = gramas !== undefined && tex ? (gramas / tex) * 1000 : undefined;
-  const novelos = gramas !== undefined && rot ? gramas / rot.gramas : undefined;
+  const novelos = gramas !== undefined && gramasNovelo ? gramas / gramasNovelo : undefined;
   const comprar = novelos !== undefined ? Math.max(1, Math.ceil(novelos * (1 + MARGEM_FIO) - 1e-9)) : undefined;
-  return { partes, fora, pontos, gramas, metros, novelos, comprar, gramasNovelo: rot?.gramas, falta };
+  if (gramasNovelo) for (const p of partes) if (p.gramas !== undefined) p.novelos = (p.gramas * (1 + MARGEM_FIO)) / gramasNovelo;
+  return { partes, fora, pontos, gramas, metros, novelos, comprar, gramasNovelo, falta };
 }
