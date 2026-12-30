@@ -42,6 +42,8 @@ export function Grade(props: {
   /** Desenhar as medidas (largura, altura e a cada diminuição/aumento) em volta da peça. */
   cotas?: boolean | 'compacto';
   /** Toque e arrasto na grade (coluna 0.. e carreira, sem limitar às bordas). */
+  /** Área contornada por cima da grade (ex.: o desenho selecionado). */
+  contorno?: { de: number; ate: number; cde: number; cate: number };
   onPonteiro?: (fase: 'inicio' | 'meio' | 'fim', cel: { col: number; n: number }) => void;
 }) {
   const { modelo: m, c, tamanho: T, selecao, destaque } = props;
@@ -133,6 +135,21 @@ export function Grade(props: {
         ctx.fillText(dim ? '▼' : '▲', MARGEM_ESQ + c.colunas * T + 9, y + T / 2);
       }
     }
+    // Guias a cada 10 pontos e 10 carreiras, para contar onde está cada coisa.
+    ctx.strokeStyle = k.suave;
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = T >= 6 ? 1.5 : 1;
+    ctx.beginPath();
+    for (let col = 10; col < c.colunas; col += 10) {
+      const x = Math.round(MARGEM_ESQ + col * T) + 0.5;
+      ctx.moveTo(x, TOPO); ctx.lineTo(x, TOPO + N * T);
+    }
+    for (let n = 10; n < N; n += 10) {
+      const y = Math.round(sobe ? yDe(n) : yDe(n) + T) + 0.5;
+      ctx.moveTo(MARGEM_ESQ, y); ctx.lineTo(MARGEM_ESQ + c.colunas * T, y);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
     // Frente aberta: onde a peça se divide em duas metades.
     if (c.peca.abertaNoMeio && !c.peca.emRedondo) {
       const xm = MARGEM_ESQ + colunaMeio(c) * T;
@@ -144,7 +161,7 @@ export function Grade(props: {
     }
     // Numeração das colunas embaixo.
     ctx.fillStyle = k.suave;
-    const passoCol = T >= 14 ? 5 : T >= 6 ? 10 : 20;
+    const passoCol = T >= 14 ? 5 : T >= 2.5 ? 10 : 20;
     for (let col = 0; col < c.colunas; col++) {
       if ((col + 1) % passoCol === 0 || col === 0) ctx.fillText(String(col + 1), MARGEM_ESQ + col * T + T / 2, TOPO + N * T + MARGEM_BAIXO / 2);
     }
@@ -177,8 +194,18 @@ export function Grade(props: {
       ctx.lineWidth = 2;
       ctx.strokeRect(MARGEM_ESQ + selecao.c0 * T, y, (selecao.c1 - selecao.c0 + 1) * T, h);
     }
+    const ct = props.contorno;
+    if (ct) {
+      const yA = yDe(ct.cde), yB = yDe(ct.cate);
+      const y = Math.min(yA, yB), h = Math.abs(yA - yB) + T;
+      ctx.strokeStyle = k.primaria;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 3]);
+      ctx.strokeRect(MARGEM_ESQ + ct.de * T - 1, y - 1, (ct.ate - ct.de + 1) * T + 2, h + 2);
+      ctx.setLineDash([]);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selecao, destaque, c, T, dpr]);
+  }, [selecao, destaque, c, T, dpr, props.contorno?.de, props.contorno?.ate, props.contorno?.cde, props.contorno?.cate]);
 
   // Mantém a carreira em destaque visível.
   useEffect(() => {

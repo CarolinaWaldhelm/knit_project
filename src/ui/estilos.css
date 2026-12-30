@@ -600,3 +600,5 @@ input, select, textarea { font-size: max(16px, 1em); }
 .preencher-padrao { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; margin-top: 12px; }
 @media (max-width: 520px) { .preencher-padrao { grid-template-columns: 1fr 1fr; } .preencher-padrao .botao { grid-column: 1 / -1; } }
 .link--perigo { color: var(--erro); margin-top: 10px; justify-self: start; }
+.setas-padrao { display: flex; justify-content: space-between; align-items: center; gap: 6px 10px; flex-wrap: wrap; margin-bottom: 8px; padding: 6px 10px; border: 1px dashed var(--primaria); border-radius: 12px; }
+.setas-padrao .botao { min-width: 44px; font-size: 1.1rem; }

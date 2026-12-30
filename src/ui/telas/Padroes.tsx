@@ -125,6 +125,7 @@ function PadronagemNaPeca({ modelo: m, peca, ed, avisar }: { modelo: ModeloRecei
   const [chave, setChave] = useState<string>();
   const [espPts, setEspPts] = useState<number | undefined>(4);
   const [espCarr, setEspCarr] = useState<number | undefined>(4);
+  const [selId, setSelId] = useState<string>();
   const gesto = useRef<{ id?: string; ancora?: Cel; inicio: Cel; juntar: string } | undefined>(undefined);
   const comp = useMemo(() => compilarPeca(m, peca), [m, peca]);
   const N = comp.linhas.length;
@@ -170,7 +171,7 @@ function PadronagemNaPeca({ modelo: m, peca, ed, avisar }: { modelo: ModeloRecei
     if (ferramenta === 'colar') {
       if (fase === 'inicio') {
         const alvo = [...peca.zonas].reverse().find((z) => z.padrao?.ancora && dentro(z, c));
-        if (alvo) { gesto.current = { id: alvo.id, ancora: alvo.padrao!.ancora, inicio: c, juntar: `mover-${novoId()}` }; return; }
+        if (alvo) { setSelId(alvo.id); gesto.current = { id: alvo.id, ancora: alvo.padrao!.ancora, inicio: c, juntar: `mover-${novoId()}` }; return; }
         if (!op) return;
         const id = novoId();
         ed.atualizar((x) => {
@@ -178,6 +179,7 @@ function PadronagemNaPeca({ modelo: m, peca, ed, avisar }: { modelo: ModeloRecei
           const pd = r.modelo.padroes!.find((y) => y.id === r.id)!;
           const ancora = { col: c.col - Math.floor(pd.colunas / 2), n: sobe ? c.n + Math.floor(pd.linhas / 2) : c.n - Math.floor(pd.linhas / 2) };
           gesto.current = { id, ancora, inicio: c, juntar: `colar-${id}` };
+          setSelId(id);
           return comZonas(r.modelo, (zs) => [...zs, carimbo(pd, id, ancora)]);
         });
         return;
@@ -203,6 +205,17 @@ function PadronagemNaPeca({ modelo: m, peca, ed, avisar }: { modelo: ModeloRecei
         ref: { colunas: comp.colunas, carreiras: N },
       }]), gesto.current?.juntar);
     }
+  }
+
+  // Desenho selecionado: setas movem de 1 em 1.
+  const sel = peca.zonas.find((z) => z.id === selId && z.padrao?.ancora);
+  const selPd = sel && m.padroes?.find((x) => x.id === sel.padrao!.id);
+  const selArea = sel && selPd ? areaDoCarimbo(selPd, sel.padrao!.ancora!, comp.colunas, N, peca.direcao) : undefined;
+  function moverSel(dc: number, paraCima: number) {
+    if (!sel || !selPd) return;
+    const a = sel.padrao!.ancora!;
+    const ancora = { col: a.col + dc, n: a.n + (sobe ? paraCima : -paraCima) };
+    ed.atualizar((x) => comZonas(x, (zs) => zs.map((z) => (z.id === sel.id ? carimbo(selPd, z.id, ancora) : z))), `setas-${sel.id}`);
   }
 
   function preencher() {
@@ -264,7 +277,21 @@ function PadronagemNaPeca({ modelo: m, peca, ed, avisar }: { modelo: ModeloRecei
             <p className="campo__dica">{DICA[ferramenta]}</p>
           </>
         )}
-        <Grade modelo={m} c={comp} tamanho={T} onPonteiro={opcoes.length && ferramenta !== 'rolar' ? toque : undefined} />
+        {selArea && ferramenta === 'colar' && (
+          <div className="setas-padrao" role="group" aria-label="Mover o desenho selecionado">
+            <span className="campo__dica">Desenho selecionado: coluna {sel!.padrao!.ancora!.col + 1}, carreira {sel!.padrao!.ancora!.n}</span>
+            <span className="linha-botoes">
+              <button type="button" className="botao botao--pequeno" aria-label="Mover para a esquerda" onClick={() => moverSel(-1, 0)}>←</button>
+              <button type="button" className="botao botao--pequeno" aria-label="Mover para cima" onClick={() => moverSel(0, 1)}>↑</button>
+              <button type="button" className="botao botao--pequeno" aria-label="Mover para baixo" onClick={() => moverSel(0, -1)}>↓</button>
+              <button type="button" className="botao botao--pequeno" aria-label="Mover para a direita" onClick={() => moverSel(1, 0)}>→</button>
+              <button type="button" className="botao botao--pequeno botao--perigo" aria-label="Tirar este desenho" onClick={() => {
+                ed.atualizar((x) => comZonas(x, (zs) => zs.filter((z) => z.id !== sel!.id))); setSelId(undefined);
+              }}>✕</button>
+            </span>
+          </div>
+        )}
+        <Grade modelo={m} c={comp} tamanho={T} contorno={ferramenta === 'colar' ? selArea : undefined} onPonteiro={opcoes.length && ferramenta !== 'rolar' ? toque : undefined} />
         {opcoes.length > 0 && (
           <div className="preencher-padrao">
             <CampoNumero rotulo="Espaço entre eles" unidade="pts" inteiro min={0} valor={espPts} onChange={setEspPts} />
