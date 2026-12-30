@@ -72,7 +72,7 @@ test('grade: sanfona, área de fantasia e marcas', () => {
 test('instrução: dim aparece no lugar certo, avesso troca meia e tricô', () => {
   const { m, c } = costas();
   assert.equal(instrucaoCarreira(m, c, c.linhas[0]), '*2 m, 2 tr* 25x, 2 m. Termina com 102 pts.');
-  assert.equal(instrucaoCarreira(m, c, c.linhas[70]), '1 m, dim, 96 m, dim, 1 m. Termina com 100 pts.');
+  assert.equal(instrucaoCarreira(m, c, c.linhas[70]), '1 m, 2 juntos torcido, 96 m, 2 juntos, 1 m. Termina com 100 pts.');
   assert.match(instrucaoCarreira(m, c, c.linhas[15]), /^48 tr, 5 Trança, 49 tr\./);
 });
 
@@ -224,8 +224,8 @@ test('frente aberta: metades, montagem ímpar e instrução por metade', async (
   assert.deepEqual([metadeDaLinha(par, u, 'esq').depois, metadeDaLinha(par, u, 'dir').depois], [9, 9]);
   assert.deepEqual([metadeDaLinha(par, u, 'esq').antes, metadeDaLinha(par, u, 'dir').antes], [10, 10]);
   // carreira 5 é lado direito: cada metade começa pela direita
-  assert.equal(instrucaoCarreira(m, par, u, 'dir'), '1 m, dim, 7 m. Termina com 9 pts.');
-  assert.equal(instrucaoCarreira(m, par, u, 'esq'), '7 m, dim, 1 m. Termina com 9 pts.');
+  assert.equal(instrucaoCarreira(m, par, u, 'dir'), '1 m, 2 juntos torcido, 7 m. Termina com 9 pts.');
+  assert.equal(instrucaoCarreira(m, par, u, 'esq'), '7 m, 2 juntos, 1 m. Termina com 9 pts.');
   const r = gerarResumo({ ...m, pecas: [{ ...base, carreiras: par.peca.carreiras }] });
   assert.match(r, /Frente aberta: tricote em duas metades separadas.*10 pts \(5 cm\) na metade esquerda.*e 10 pts \(5 cm\) na direita/);
   assert.match(r, /Arrematar os 9 pts da metade esquerda e os 9 da direita\./);
@@ -325,4 +325,23 @@ test('em redondo: frente e costas lado a lado, cada uma com as suas diminuiçõe
   const xs = contorno(c).map((q) => q.x);
   const larg = Math.max(...xs) - Math.min(...xs);
   assert.ok(Math.abs(larg - 92 / c.gauge!.ptsPorCm) < 1e-6);
+});
+
+test('diminuições inclinam acompanhando a borda (ou todas para um lado)', async () => {
+  const { compilarPeca, instrucaoCarreira } = await import('../src/core/livre.ts');
+  const m = casaco();
+  const plano = (inclinacao?: 'esquerda' | 'direita') => compilarPeca(m, { ...m.pecas![0], emRedondo: false, zonas: [], carreiras: [
+    { id: 'a', pontos: 100, ponto: 'meia', vezes: 1, diminuir: [2, 97], inclinacao },
+  ] });
+  const c = plano();
+  const l = c.linhas[0];
+  // lado direito: o ponto 2 fica na borda direita da grade → inclina para a esquerda; o 97, na esquerda → para a direita
+  assert.deepEqual(Object.values(l.inclina!).sort(), ['d', 'e']);
+  const t = instrucaoCarreira(m, c, l);
+  assert.match(t, /^1 m, 2 juntos torcido, 93 m, 2 juntos, 2 m\./);
+  assert.deepEqual(Object.values(plano('direita').linhas[0].inclina!), ['d', 'd']);
+  // em redondo: 2 e 94 ficam na ponta direita da frente e das costas → as duas para a esquerda
+  const r = compilarPeca(m, { ...m.pecas![0], emRedondo: true, zonas: [], carreiras: [{ id: 'a', pontos: 184, ponto: 'meia', vezes: 1, diminuir: [2, 94] }] });
+  assert.deepEqual(Object.values(r.linhas[0].inclina!), ['e', 'e']);
+  assert.match(instrucaoCarreira(m, r, r.linhas[0]), /frente \(91 pts\): 1 m, 2 juntos torcido, 89 m · costas \(91 pts\): 1 m, 2 juntos torcido, 89 m/);
 });

@@ -40,7 +40,7 @@ function CabecalhoCarreiras() {
   return (
     <div className="tc__linha tc__cabecalho" aria-hidden="true">
       <span>Carreiras</span><span>Ponto</span><span>Largura (pts)</span>
-      <span>Diminuir (qtd · nos pontos)</span><span>Aumentar (qtd · depois dos pontos)</span><span>Termina com</span><span>Altura</span><span />
+      <span>Diminuir nos pontos</span><span>Aumentar depois dos pontos</span><span>Termina com</span><span>Altura</span><span />
     </div>
   );
 }
@@ -59,12 +59,6 @@ function GrupoEditor({ g, gc, fimAnterior, c, opcoes, ladoUnico, onChange, onMov
   const redondo = c.peca.emRedondo;
   const fr = pontosDaFrente(g.pontos);
   const ultima = gc ? c.linhas[gc.ate - 1] : undefined;
-  // Quantas: o app distribui as posições em intervalos iguais (em redondo, pela volta toda).
-  const quantas = (tipo: 'diminuir' | 'aumentar') => (
-    <CampoNumero rotulo={`Quantas ${tipo === 'diminuir' ? 'diminuições' : 'aumentos'}, ${titulo}`} ocultarRotulo inteiro min={0} placeholder="qtd"
-      valor={g[tipo]?.length || undefined}
-      onChange={(q) => onChange({ ...g, [tipo]: q ? distribuirPosicoes(g.pontos, q, tipo, redondo) : undefined })} />
-  );
   return (
     <li className={`tc__grupo${difere ? ' tc__grupo--difere' : ''}`}>
       <div className="tc__linha">
@@ -88,10 +82,18 @@ function GrupoEditor({ g, gc, fimAnterior, c, opcoes, ladoUnico, onChange, onMov
           {redondo && g.pontos > 1 && <small className="tc__metades">frente 1–{fr}<br />costas {fr + 1}–{g.pontos}</small>}
         </span>
         <span className="tc__cel" data-rot="Diminuir">
-          <span className="tc__qtd">{quantas('diminuir')}<CampoPosicoes rotulo={`Diminuir nos pontos, ${titulo}`} valor={g.diminuir} onChange={(diminuir) => onChange({ ...g, diminuir })} /></span>
+          <CampoPosicoes rotulo={`Diminuir nos pontos, ${titulo}`} valor={g.diminuir} onChange={(diminuir) => onChange({ ...g, diminuir })} />
+          {!!g.diminuir?.length && (
+            <select className="tc__inclina" aria-label={`Inclinação das diminuições, ${titulo}`} value={g.inclinacao ?? 'auto'}
+              onChange={(e) => onChange({ ...g, inclinacao: e.target.value === 'auto' ? undefined : e.target.value as 'esquerda' | 'direita' })}>
+              <option value="auto">automática</option>
+              <option value="esquerda">⟍ esquerda</option>
+              <option value="direita">⟋ direita</option>
+            </select>
+          )}
         </span>
         <span className="tc__cel" data-rot="Aumentar">
-          <span className="tc__qtd">{quantas('aumentar')}<CampoPosicoes rotulo={`Aumentar depois dos pontos, ${titulo}`} valor={g.aumentar} onChange={(aumentar) => onChange({ ...g, aumentar })} /></span>
+          <CampoPosicoes rotulo={`Aumentar depois dos pontos, ${titulo}`} valor={g.aumentar} onChange={(aumentar) => onChange({ ...g, aumentar })} />
         </span>
         <span className="tc__cel tc__res" data-rot="Termina com">
           {gc ? <><strong>{gc.pontosFim} pts</strong>{gauge && <small>{cm(gc.pontosFim)}{f < 1 ? ' de volta' : ''}</small>}

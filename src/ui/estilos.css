@@ -364,7 +364,9 @@ button, input, textarea { font: inherit; color: inherit; }
 .tc__grupo { border-bottom: 1px solid var(--borda); }
 .tc__grupo--difere { background: color-mix(in srgb, var(--atencao, #c98a00) 8%, transparent); }
 .tc__linha { display: grid; gap: 4px 5px; align-items: center; padding: 3px 0;
-  grid-template-columns: 86px minmax(80px, 1.2fr) 74px minmax(110px, 1fr) minmax(110px, 1fr) 72px 58px 110px; }
+  grid-template-columns: 108px minmax(80px, 1.1fr) 74px minmax(84px, 1fr) minmax(84px, 1fr) 78px 64px 112px; }
+.tc__linha > * { min-width: 0; }
+.tc__res { overflow-wrap: anywhere; }
 .tc__cabecalho { font-size: .74rem; font-weight: 600; color: var(--suave); border-bottom: 2px solid var(--borda); padding: 2px 0; line-height: 1.15; }
 .tc__linha .campo { gap: 0; }
 .tc__linha .campo__caixa input, .tc__linha select, .tc__linha input[type="text"] {
@@ -380,7 +382,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .tc__acoes .icone { width: 26px; height: 26px; min-width: 0; min-height: 0; padding: 0; }
 .tc__aviso { margin: 0 0 4px; font-size: .82rem; }
 .tc__aviso .link { margin-left: 6px; }
-@media (max-width: 759px) {
+@media (max-width: 779px) {
   /* Celular: três linhas curtas por grupo (carreiras e ponto; largura, diminuir e aumentar; resultado e botões). */
   .tc__cabecalho { display: none; }
   .tc__linha { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px 6px; padding: 4px 0; }
@@ -578,8 +580,8 @@ a.botao { text-decoration: none; }
 .editar-ponto { max-width: 560px; }
 .editar-ponto .fantasia__linha { align-items: end; }
 .fantasia__simbolo--grande { width: 56px; height: 56px; font-size: 1.4rem; }
-.tc__de-ate { display: flex; align-items: center; gap: 6px; }
-.tc__de-ate .campo { width: 64px; flex: none; }
+.tc__de-ate { display: flex; align-items: center; gap: 4px; }
+.tc__de-ate .campo { width: 60px; flex: none; }
 .tc__de-ate > span { color: var(--suave); font-size: .85rem; }
 .passo.is-bloqueado { opacity: .4; cursor: not-allowed; }
 /* iPhone e iPad dão zoom (e mexem na tela) em campos com letra menor que 16px. */
@@ -610,8 +612,6 @@ input, select, textarea { font-size: max(16px, 1em); }
 .rolos__pecas { list-style: none; margin: 10px 0 4px; padding: 0; display: grid; gap: 4px; }
 .rolos__pecas li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--borda); }
 .rolos__pecas li span:last-child { font-weight: 600; }
-.tc__qtd { display: grid; grid-template-columns: 40px 1fr; gap: 4px; align-items: center; }
-.tc__qtd .campo { margin: 0; }
 .tc__metades { display: block; color: var(--suave); font-size: .66rem; line-height: 1.1; margin-top: 1px; }
-.tc__qtd .campo__caixa input { padding-left: 2px; padding-right: 2px; text-align: center; }
-.tc__qtd input::placeholder { font-size: .8rem; }
+.tc__inclina { display: block; width: 100%; margin-top: 2px; font-size: 16px; padding: 1px 4px; border: 1px solid var(--borda); border-radius: 8px; background: var(--fundo); color: var(--suave); min-height: 0; }
+@supports (-webkit-touch-callout: none) { .tc__inclina { font-size: 16px; } }

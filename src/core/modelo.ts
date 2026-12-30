@@ -273,6 +273,12 @@ export interface GrupoCarreiras {
   diminuir?: number[];
   /** Aumentar 1 ponto depois do ponto n, em cada carreira do grupo. */
   aumentar?: number[];
+  /**
+   * Para onde as diminuições inclinam. auto (padrão): acompanham a borda — no lado direito da
+   * peça (ou de cada parte, em redondo) inclinam para a esquerda (2 juntos torcido), no lado
+   * esquerdo para a direita (2 juntos). esquerda/direita: todas iguais.
+   */
+  inclinacao?: 'auto' | 'esquerda' | 'direita';
 }
 
 export interface Peca {

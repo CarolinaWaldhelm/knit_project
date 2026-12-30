@@ -91,6 +91,14 @@ export interface LinhaCompilada {
   partes?: Parte[];
   /** Em redondo: quantos pontos da carreira são da frente (o resto é das costas). */
   frente?: number;
+  /** Diminuições: para onde inclina cada uma (mesmo índice de `marcas`). e = esquerda (2 juntos torcido), d = direita (2 juntos). */
+  inclina?: Record<number, 'e' | 'd'>;
+}
+
+/** Nome de uma diminuição, pelo lado em que inclina e pelo lado da carreira. */
+export function nomeDiminuicao(inclina: 'e' | 'd' | undefined, avesso: boolean): string {
+  const base = avesso ? '2 juntos em tricô' : '2 juntos';
+  return inclina === 'e' ? `${base} torcido` : base;
 }
 
 /** Trecho contínuo de uma carreira na grade. */
@@ -527,7 +535,23 @@ export function compilarPeca(m: ModeloReceita, p: Peca): PecaCompilada {
         partes = [{ esq: escF, n: fr2 }, { esq: escB, n: br2 }];
         frente = fr2;
       }
-      linhas.push({ n, lado, antes, depois: pts, esq, ponto: gr.ponto, blocoId: gr.id, eventos, marcas, partes, frente });
+      // Lado de cada diminuição: acompanha a borda mais perto (na grade, metade esquerda inclina para a direita).
+      let inclina: Record<number, 'e' | 'd'> | undefined;
+      if (marcas) {
+        for (const [k, v] of Object.entries(marcas)) {
+          if (v !== 'dim') continue;
+          const i = Number(k);
+          let lado: 'e' | 'd';
+          if (gr.inclinacao === 'esquerda') lado = 'e';
+          else if (gr.inclinacao === 'direita') lado = 'd';
+          else {
+            const [ini, tam] = partes ? (i < partes[0].n ? [0, partes[0].n] : [partes[0].n, partes[1].n]) : [0, pts];
+            lado = i - ini < tam / 2 ? 'd' : 'e';
+          }
+          (inclina ??= {})[i] = lado;
+        }
+      }
+      linhas.push({ n, lado, antes, depois: pts, esq, ponto: gr.ponto, blocoId: gr.id, eventos, marcas, partes, frente, inclina });
     }
     compilados.push({ grupoId: gr.id, de, ate: linhas.length, pontosInicio: alvo, pontosFim: pts,
       alturaAcumCm: g ? linhas.length / g.carrPorCm : undefined });
@@ -802,15 +826,16 @@ export function instrucaoCarreira(m: ModeloReceita, c: PecaCompilada, l: LinhaCo
   if (l.lado === 'direito') trechos.forEach((t) => t.reverse());
   const trocar = m.tecnica === 'trico' && l.lado === 'avesso';
   const nome = (x: { p: PontoLivre; n: number }) => {
-    if (x.p === '__dim') return x.n === 1 ? 'dim' : `${x.n}x dim`;
+    if (x.p === '__dimd' || x.p === '__dime') { const t = nomeDiminuicao(x.p === '__dime' ? 'e' : 'd', l.lado === 'avesso'); return x.n === 1 ? t : `${x.n}x ${t}`; }
     if (x.p === '__aum') return x.n === 1 ? 'aum' : `${x.n}x aum`;
     const i = infoPonto(m, x.p); return `${x.n} ${i.fantasia ? i.nome : i.abrev}`;
   };
   const sequencia = (cols: number[]) => {
     const partes: { p: PontoLivre; n: number }[] = [];
     for (const col of cols) {
-      const marca = l.marcas?.[indiceDaColuna(l, col)];
-      let p = marca ? `__${marca}` : celula(c, l, col) ?? '';
+      const ic = indiceDaColuna(l, col);
+      const marca = l.marcas?.[ic];
+      let p = marca === 'dim' ? `__dim${l.inclina?.[ic] ?? 'd'}` : marca ? `__${marca}` : celula(c, l, col) ?? '';
       if (trocar && p === 'meia') p = 'trico';
       else if (trocar && p === 'trico') p = 'meia';
       const u = partes[partes.length - 1];

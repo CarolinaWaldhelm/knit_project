@@ -94,11 +94,23 @@ export function Grade(props: {
         ctx.fillStyle = info.cor ?? (p === 'trico' ? k.fundo : k.cartao);
         ctx.fillRect(x, y, T, T);
         const marca = l.marcas?.[ic];
-        if (marca) {
-          // Diminuição (2 juntos) ▼ e aumento ▲ no ponto onde acontecem.
-          ctx.fillStyle = marca === 'dim' ? k.erro : k.info;
+        if (marca === 'dim') {
+          // Diminuição: traço na direção em que inclina (⟋ 2 juntos, ⟍ 2 juntos torcido), como nos livros.
+          const e = l.inclina?.[ic] === 'e';
+          if (T < 5) { ctx.fillStyle = k.erro; ctx.fillRect(x, y, T, T); }
+          else {
+            const m = Math.max(1.5, T * 0.18);
+            ctx.strokeStyle = k.erro; ctx.lineWidth = Math.max(1.5, T * 0.14); ctx.lineCap = 'round';
+            ctx.beginPath();
+            if (e) { ctx.moveTo(x + m, y + m); ctx.lineTo(x + T - m, y + T - m); }
+            else { ctx.moveTo(x + m, y + T - m); ctx.lineTo(x + T - m, y + m); }
+            ctx.stroke(); ctx.lineCap = 'butt';
+          }
+        } else if (marca) {
+          // Aumento ▲ no ponto onde acontece.
+          ctx.fillStyle = k.info;
           ctx.font = `bold ${fonteCel}`;
-          ctx.fillText(marca === 'dim' ? '▼' : '▲', x + T / 2, y + T / 2 + 0.5);
+          ctx.fillText('▲', x + T / 2, y + T / 2 + 0.5);
         } else if (T >= 6 && info.simbolo) {
           ctx.fillStyle = info.cor ? '#fff' : k.texto;
           ctx.font = fonteCel;
@@ -489,7 +501,8 @@ export function LegendaGrade({ modelo: m, c }: { modelo: ModeloReceita; c: PecaC
           </li>
         );
       })}
-      {c.linhas.some((l) => l.eventos.some((e) => e.tipo === 'diminuicao')) && <li><span className="legenda__marca legenda__marca--dim">▼</span>diminuição (2 juntos)</li>}
+      {c.linhas.some((l) => Object.values(l.inclina ?? {}).includes('d')) && <li><span className="legenda__marca legenda__marca--dim">⟋</span>2 juntos (inclina para a direita)</li>}
+      {c.linhas.some((l) => Object.values(l.inclina ?? {}).includes('e')) && <li><span className="legenda__marca legenda__marca--dim">⟍</span>2 juntos torcido (inclina para a esquerda)</li>}
       {c.linhas.some((l) => l.eventos.some((e) => e.tipo === 'aumento')) && <li><span className="legenda__marca legenda__marca--aum">▲</span>aumento</li>}
     </ul>
   );
