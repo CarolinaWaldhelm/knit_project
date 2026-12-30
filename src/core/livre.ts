@@ -481,15 +481,9 @@ export function compilarPeca(m: ModeloReceita, p: Peca): PecaCompilada {
       const n = linhas.length + 1;
       const lado = plano && n % 2 === 0 ? 'avesso' as const : 'direito' as const;
       const antes = pts;
-      // Nas repetições, posições da 2ª metade acompanham o fim da carreira (ex.: a penúltima continua penúltima).
-      // Em redondo, cada metade (frente, costas) acompanha o próprio começo e fim.
-      const frA = pontosDaFrente(alvo);
-      const ancorar = (xs: number[]) => xs.map((x) => {
-        if (plano) return x <= alvo / 2 ? x : antes - (alvo - x);
-        if (x <= frA) return x <= frA / 2 ? x : fr - (frA - x);
-        const q = x - frA;
-        return q <= (alvo - frA) / 2 ? fr + q : antes - (alvo - x);
-      });
+      // Nas repetições, cada posição fica no número que a pessoa escreveu; só as bem do fim da
+      // carreira (os 3 últimos pontos, ex.: a penúltima) acompanham o fim, para não sair da carreira.
+      const ancorar = (xs: number[]) => xs.map((x) => (x > alvo - 4 ? antes - (alvo - x) : x));
       const dimI = ancorar(dim);
       const aumI = ancorar(aum);
       const r = aplicarMudancas(antes, lado, dimI, aumI);

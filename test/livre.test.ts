@@ -318,9 +318,9 @@ test('em redondo: frente e costas lado a lado, cada uma com as suas diminuiçõe
   assert.equal(c.colunasFrente, 92);
   assert.equal(ult.partes![1].esq >= 93, true);
   assert.equal(colunasDaLinha(ult).length, 178);
-  // a diminuição das costas continua no 2º ponto das costas (a frente tinha 90 antes desta carreira)
+  // as posições ficam como foram escritas, em todas as carreiras repetidas
   const ev = ult.eventos.find((e) => e.tipo === 'diminuicao')!;
-  assert.deepEqual(ev.posicoes, [2, 92]);
+  assert.deepEqual(ev.posicoes, [2, 94]);
   // o desenho é a frente: ~92 pts de largura, não 184
   const xs = contorno(c).map((q) => q.x);
   const larg = Math.max(...xs) - Math.min(...xs);

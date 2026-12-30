@@ -255,7 +255,12 @@ export function useLargura(ref: React.RefObject<HTMLElement | null>): number {
 export function repetirPosicoes(grupos: GrupoCarreiras[], tipo: 'diminuir' | 'aumentar', pontos: number, emRedondo = false): number[] | undefined {
   const ref = [...grupos].reverse().find((x) => x[tipo]?.length);
   const pos = ref
-    ? ref[tipo]!.map((q) => (q <= ref.pontos / 2 ? q : pontos - (ref.pontos - q)))
+    ? ref[tipo]!.map((q) => {
+      if (!emRedondo) return q <= ref.pontos / 2 ? q : pontos - (ref.pontos - q);
+      // Em redondo: a posição nas costas acompanha o começo das costas.
+      const f0 = pontosDaFrente(ref.pontos); const f1 = pontosDaFrente(pontos);
+      return q <= f0 ? q : f1 + (q - f0);
+    })
     : emRedondo ? distribuirPosicoes(pontos, 2, tipo, true)
     : tipo === 'diminuir' ? [2, pontos - 2] : [1, pontos - 1];
   const ok = [...new Set(pos)].filter((q) => q >= 1 && q < pontos).sort((a, b) => a - b);
