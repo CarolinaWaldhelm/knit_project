@@ -104,7 +104,7 @@ export function ModeloLayout({ id, passo, pecaId, avisar }: { id: string; passo:
             <a className="botao botao--primario" href={`#/modelo/${id}/pecas`}>Ir para as peças</a>
           </section>
         )}
-        {atual === 'padroes' && !semPeca && <PadroesDoProjeto modelo={modelo} ed={ed} avisar={avisar} />}
+        {atual === 'padroes' && !semPeca && <PadroesDoProjeto modelo={modelo} ed={ed} avisar={avisar} pecaId={pecaId} />}
         {atual === 'esquema' && <Esquema modelo={modelo} />}
         {atual === 'tricotar' && <Tricotar modelo={modelo} />}
         {!editandoPeca && <nav className="rodape-passos">

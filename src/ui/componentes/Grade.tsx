@@ -41,6 +41,8 @@ export function Grade(props: {
   selecionar?: boolean;
   /** Desenhar as medidas (largura, altura e a cada diminuição/aumento) em volta da peça. */
   cotas?: boolean | 'compacto';
+  /** Arrastar move algo por cima da grade (ex.: a padronagem): avisa quantas colunas/carreiras andou. */
+  onArrastar?: (colunas: number, carreirasParaBaixo: number) => void;
 }) {
   const { modelo: m, c, tamanho: T, selecao, destaque } = props;
   const base = useRef<HTMLCanvasElement>(null);
@@ -200,6 +202,12 @@ export function Grade(props: {
   const sel = (a: { col: number; n: number }, b: { col: number; n: number }): Selecao =>
     ({ c0: Math.min(a.col, b.col), c1: Math.max(a.col, b.col), r0: Math.min(a.n, b.n), r1: Math.max(a.n, b.n) });
   const interativo = !!props.onSelecao && props.selecionar !== false;
+  const arrasto = useRef<{ x: number; y: number } | undefined>(undefined);
+  const celulaDo = (e: PointerEvent) => {
+    const r = (e.target as HTMLElement).getBoundingClientRect();
+    return { x: Math.floor((e.clientX - r.left - MARGEM_ESQ) / T), y: Math.floor((e.clientY - r.top - TOPO) / T) };
+  };
+  const arrastar = props.onArrastar;
 
   if (!N) return <p className="descricao">A grade aparece quando a peça tiver carreiras.</p>;
   return (
@@ -209,16 +217,24 @@ export function Grade(props: {
         <canvas
           ref={camada}
           className="grade__camada"
-          style={{ touchAction: interativo ? 'none' : 'auto', cursor: interativo ? 'crosshair' : 'default' }}
+          style={{ touchAction: interativo || arrastar ? 'none' : 'auto', cursor: arrastar ? 'grab' : interativo ? 'crosshair' : 'default' }}
           role="img"
           aria-label={`Grade da peça ${c.peca.nome}: ${N} carreiras e até ${c.colunas} pontos`}
-          onPointerDown={interativo ? (e) => {
+          onPointerDown={arrastar ? (e) => {
+            (e.target as HTMLElement).setPointerCapture(e.pointerId);
+            arrasto.current = celulaDo(e);
+          } : interativo ? (e) => {
             (e.target as HTMLElement).setPointerCapture(e.pointerId);
             inicio.current = ponto(e);
             props.onSelecao!(sel(inicio.current, inicio.current));
           } : undefined}
-          onPointerMove={interativo ? (e) => { if (inicio.current) props.onSelecao!(sel(inicio.current, ponto(e))); } : undefined}
-          onPointerUp={interativo ? () => { inicio.current = undefined; } : undefined}
+          onPointerMove={arrastar ? (e) => {
+            if (!arrasto.current) return;
+            const a = celulaDo(e);
+            const dx = a.x - arrasto.current.x, dy = a.y - arrasto.current.y;
+            if (dx || dy) { arrastar(dx, dy); arrasto.current = a; }
+          } : interativo ? (e) => { if (inicio.current) props.onSelecao!(sel(inicio.current, ponto(e))); } : undefined}
+          onPointerUp={arrastar ? () => { arrasto.current = undefined; } : interativo ? () => { inicio.current = undefined; } : undefined}
         />
       </div>
     </div>

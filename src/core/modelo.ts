@@ -249,7 +249,8 @@ export interface ZonaPonto {
   colunas: { de: number; ate: number };
   ref: { colunas: number; carreiras: number };
   /** Em vez de um ponto só, repete um padrão desenhado dentro da área. */
-  padrao?: { id: Id; espacoPts: number; espacoCarr: number; alternar: boolean };
+  /** inteiros: só desenhos inteiros (nada cortado nas bordas da área). dx/dy: deslocamento do desenho (pontos para a direita, carreiras para baixo), para ajustar na peça. */
+  padrao?: { id: Id; espacoPts: number; espacoCarr: number; alternar: boolean; dx?: number; dy?: number; inteiros?: boolean };
 }
 
 /**

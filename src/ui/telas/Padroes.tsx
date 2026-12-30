@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fmt } from '../../core/calculos.ts';
-import { compilarPeca, gaugeDaPeca, infoPonto } from '../../core/livre.ts';
-import type { Fantasia, ModeloReceita, Padrao, ZonaPonto } from '../../core/modelo.ts';
+import { centralizarPadrao, compilarPeca, gaugeDaPeca, infoPonto } from '../../core/livre.ts';
+import type { Fantasia, ModeloReceita, Padrao, Peca, ZonaPonto } from '../../core/modelo.ts';
+import { Grade, margensGrade } from '../componentes/Grade.tsx';
+import { useLargura } from './PecaEditor.tsx';
 import {
   aparar, apagar, colar, copiar, espelharH, espelharSel, espelharV, excluirColunas, excluirLinhas, inserirColunas, inserirLinhas,
   MAX_PADRAO, moverSel, normalizar, redimensionar, type Bloco, type Sel,
@@ -73,199 +75,153 @@ export function copiarPadraoPara(x: ModeloReceita, origem: ModeloReceita, pd: Pa
   return { modelo: { ...x, fantasias, padroes: [...(x.padroes ?? []), novo] }, id: novo.id };
 }
 
-/** Aba Padrões do projeto: trazer da galeria e aplicar numa peça. */
-export function PadroesDoProjeto({ modelo: m, ed, avisar }: { modelo: ModeloReceita; ed: Editor; avisar: (t: string) => void }) {
-  const { atualizar } = ed;
-  const lista = m.padroes ?? [];
-  const [galeria, setGaleria] = useState<ModeloReceita>();
-  const [editando, setEditando] = useState<string>();
-  const [prancheta, setPrancheta] = useState<Bloco>();
-  useEffect(() => { void lerGaleria().then(setGaleria); }, []);
-  const daGaleria = (galeria?.padroes ?? []).filter((pd) => !lista.some((x) => x.origemId === pd.id));
-
-  function trazer(pd: Padrao) {
-    if (!galeria) return;
-    let novoId_ = '';
-    atualizar((x) => { const r = copiarPadraoPara(x, galeria, pd); novoId_ = r.id; return r.modelo; });
-    avisar(`${pd.nome} trazido da galeria`);
-    return novoId_;
-  }
-
-  const usos = (m.pecas ?? []).flatMap((p) => p.zonas.filter((z) => z.padrao).map((z) => ({ p, z })));
-  const atual = lista.find((x) => x.id === editando);
-
-  return (
-    <div className="setup">
-      <section className="cartao">
-        <h2>Padronagens deste projeto</h2>
-        {lista.length === 0 ? (
-          <p className="descricao">Nenhuma padronagem ainda. Traga uma da galeria abaixo, ou <a href="#/padroes">crie uma na aba Padronagens</a> da tela inicial.</p>
-        ) : (
-          <ul className="lista-padroes">
-            {lista.map((pd) => (
-              <li key={pd.id} className={pd.id === editando ? 'is-ativo' : ''}>
-                <div className="lista-padroes__abrir">
-                  <MiniPadrao modelo={m} pd={pd} />
-                  <span>
-                    <strong>{pd.nome}</strong>
-                    <small>{pd.colunas} pts × {pd.linhas} carr</small>
-                    <button type="button" className="link" onClick={() => setEditando(editando === pd.id ? undefined : pd.id)}>
-                      {editando === pd.id ? 'Fechar desenho' : 'Ajustar desenho'}
-                    </button>
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {atual && <EditorPadrao key={atual.id} modelo={m} pd={atual} ed={ed} avisar={avisar} prancheta={prancheta} setPrancheta={setPrancheta}
-        onApagar={() => setEditando(undefined)} />}
-
-      <AplicarNaPeca modelo={m} atualizar={atualizar} avisar={avisar} />
-
-      {usos.length > 0 && (
+/** Aba Padronagens do projeto: escolher a peça e ajustar uma padronagem dentro dela. */
+export function PadroesDoProjeto({ modelo: m, ed, avisar, pecaId }: { modelo: ModeloReceita; ed: Editor; avisar: (t: string) => void; pecaId?: string }) {
+  const pecas = m.pecas ?? [];
+  const peca = pecas.find((p) => p.id === pecaId) ?? (pecas.length === 1 ? pecas[0] : undefined);
+  if (!peca) {
+    return (
+      <div className="setup">
         <section className="cartao">
-          <h2>Onde as padronagens estão aplicadas</h2>
-          <ul className="marcacoes">
-            {usos.map(({ p, z }) => {
-              const pd = lista.find((x) => x.id === z.padrao!.id);
+          <h2>Em qual peça?</h2>
+          <ul className="pecas-padrao">
+            {pecas.map((p) => {
+              const z = zonaDoPadrao(p);
+              const pd = z && m.padroes?.find((x) => x.id === z.padrao!.id);
               return (
-                <li key={z.id}>
-                  <span><strong>{pd?.nome ?? 'Padronagem'}</strong> em {p.nome}: carreiras {z.carreiras.de}–{z.carreiras.ate}, colunas {z.colunas.de + 1}–{z.colunas.ate + 1}</span>
-                  <a className="link" href={hrefRota({ tela: 'modelo', id: m.id, passo: 'pecas', pecaId: p.id })}>Ver na peça</a>
-                  <button type="button" className="botao botao--pequeno botao--perigo" aria-label="Tirar a padronagem desta área"
-                    onClick={() => atualizar((x) => ({ ...x, pecas: x.pecas?.map((q) => (q.id === p.id ? { ...q, zonas: q.zonas.filter((y) => y.id !== z.id) } : q)) }))}>✕</button>
+                <li key={p.id}>
+                  <a className="pecas-padrao__item" href={hrefRota({ tela: 'modelo', id: m.id, passo: 'padroes', pecaId: p.id })}>
+                    <strong>{p.nome}</strong>
+                    <small>{pd ? pd.nome : 'sem padronagem'}</small>
+                    <span aria-hidden="true">›</span>
+                  </a>
                 </li>
               );
             })}
           </ul>
         </section>
-      )}
+      </div>
+    );
+  }
+  return <PadronagemNaPeca key={peca.id} modelo={m} peca={peca} ed={ed} avisar={avisar} voltar={pecas.length > 1} />;
+}
 
+/** A última área com padronagem da peça (é a que se ajusta aqui). */
+function zonaDoPadrao(p: Peca): ZonaPonto | undefined {
+  for (let i = p.zonas.length - 1; i >= 0; i--) if (p.zonas[i].padrao) return p.zonas[i];
+  return undefined;
+}
+
+type Area = 'semBarra' | 'inteira';
+
+function PadronagemNaPeca({ modelo: m, peca, ed, avisar, voltar }: { modelo: ModeloReceita; peca: Peca; ed: Editor; avisar: (t: string) => void; voltar: boolean }) {
+  const [galeria, setGaleria] = useState<ModeloReceita>();
+  useEffect(() => { void lerGaleria().then(setGaleria); }, []);
+  const caixa = useRef<HTMLDivElement>(null);
+  const largura = useLargura(caixa);
+  const [alturaTela] = useState(() => (typeof window === 'undefined' ? 700 : Math.max(screen.height, window.innerHeight) * 0.6));
+  const comp = useMemo(() => compilarPeca(m, peca), [m, peca]);
+  const total = comp.linhas.length;
+  const zona = zonaDoPadrao(peca);
+  const zp = zona?.padrao;
+  // "Sem a barra": começa depois do primeiro grupo de carreiras (normalmente a barra).
+  const fimBarra = peca.carreiras.length > 1 ? peca.carreiras[0].vezes : 0;
+  const faixa = (area: Area) => (area === 'inteira' ? { de: 1, ate: total } : { de: Math.min(total, fimBarra + 1), ate: total });
+  const area: Area = zona && zona.carreiras.de <= 1 ? 'inteira' : 'semBarra';
+
+  // Padronagens que a pessoa criou (galeria); a cópia no projeto é usada se já existir.
+  const doProjeto = m.padroes ?? [];
+  const opcoes = [
+    ...(galeria?.padroes ?? []).map((g) => {
+      const copia = doProjeto.find((x) => x.origemId === g.id);
+      return { chave: g.id, pd: copia ?? g, modelo: copia ? m : galeria!, idProjeto: copia?.id, original: g };
+    }),
+    ...doProjeto.filter((x) => !(galeria?.padroes ?? []).some((g) => g.id === x.origemId))
+      .map((x) => ({ chave: x.id, pd: x, modelo: m, idProjeto: x.id as string | undefined, original: x })),
+  ];
+  const escolhida = zp && opcoes.find((o) => o.idProjeto === zp.id);
+
+  /** Grava a área de padronagem da peça; sem dx/dy, centraliza (simétrico). */
+  function gravar(o: { op?: (typeof opcoes)[number]; area?: Area; espPts?: number; espCarr?: number; dx?: number; dy?: number }, juntar?: string) {
+    ed.atualizar((x) => {
+      let mx = x;
+      let pdId = zp?.id;
+      if (o.op) {
+        if (o.op.idProjeto) pdId = o.op.idProjeto;
+        else { const r = copiarPadraoPara(x, galeria!, o.op.original); mx = r.modelo; pdId = r.id; }
+      }
+      const pd = mx.padroes?.find((y) => y.id === pdId);
+      if (!pd) return x;
+      const f = faixa(o.area ?? area);
+      const espPts = o.espPts ?? zp?.espacoPts ?? 4, espCarr = o.espCarr ?? zp?.espacoCarr ?? 4;
+      const pos = o.dx !== undefined || o.dy !== undefined
+        ? { dx: o.dx ?? zp?.dx ?? 0, dy: o.dy ?? zp?.dy ?? 0 }
+        : centralizarPadrao(pd, espPts, espCarr, comp.colunas, f.ate - f.de + 1);
+      const z: ZonaPonto = {
+        id: zona?.id ?? novoId(), ponto: '', carreiras: f, colunas: { de: 0, ate: comp.colunas - 1 },
+        ref: { colunas: comp.colunas, carreiras: total },
+        padrao: { id: pd.id, espacoPts: espPts, espacoCarr: espCarr, alternar: false, inteiros: true, ...pos },
+      };
+      return { ...mx, pecas: mx.pecas?.map((q) => (q.id !== peca.id ? q
+        : { ...q, zonas: zona ? q.zonas.map((y) => (y.id === zona.id ? z : y)) : [...q.zonas, z] })) };
+    }, juntar);
+  }
+
+  const M = margensGrade(false);
+  const T = Math.max(1, Math.min(16, Math.floor(10 * Math.min((largura - 30 - M.esq - M.dir) / Math.max(1, comp.colunas),
+    (alturaTela - M.topo - M.baixo) / Math.max(1, total))) / 10));
+
+  return (
+    <div className="setup" ref={caixa}>
+      {voltar && <a href={hrefRota({ tela: 'modelo', id: m.id, passo: 'padroes' })}>‹ Todas as peças</a>}
       <section className="cartao">
-        <h2>Trazer da galeria</h2>
-        <p className="descricao">Suas padronagens ficam na aba <a href="#/padroes">Padronagens</a> da tela inicial. Traga uma cópia para este projeto.</p>
-        {!galeria || (galeria.padroes ?? []).length === 0 ? (
-          <p className="descricao">A galeria ainda está vazia. <a href="#/padroes">Criar uma padronagem</a></p>
-        ) : daGaleria.length === 0 ? (
-          <p className="descricao">Todas as padronagens da galeria já estão neste projeto.</p>
+        <h2>{peca.nome}</h2>
+        {opcoes.length === 0 ? (
+          <p className="descricao">Você ainda não criou nenhuma padronagem. <a href="#/padroes">Criar padronagem</a></p>
         ) : (
-          <ul className="lista-padroes">
-            {daGaleria.map((pd) => (
-              <li key={pd.id}>
-                <div className="lista-padroes__abrir">
-                  <MiniPadrao modelo={galeria} pd={pd} />
-                  <span>
-                    <strong>{pd.nome}</strong>
-                    <small>{pd.colunas} pts × {pd.linhas} carr</small>
-                    <button type="button" className="botao botao--pequeno" onClick={() => trazer(pd)}>Usar neste projeto</button>
-                  </span>
-                </div>
-              </li>
+          <div className="escolher-padrao" role="radiogroup" aria-label="Padronagem">
+            {opcoes.map((o) => (
+              <button key={o.chave} type="button" role="radio" aria-checked={o === escolhida}
+                className={`escolher-padrao__item${o === escolhida ? ' is-ativo' : ''}`}
+                onClick={() => { if (o !== escolhida) { gravar({ op: o }); avisar(`${o.pd.nome} em ${peca.nome}`); } }}>
+                <MiniPadrao modelo={o.modelo} pd={o.pd} largura={56} alturaMax={56} />
+                <span>{o.pd.nome}</span>
+              </button>
             ))}
-          </ul>
+          </div>
+        )}
+        {zp && (
+          <>
+            <Escolha rotulo="Onde" estilo="chips" valor={area} onChange={(v) => gravar({ area: v })} opcoes={[
+              { valor: 'semBarra', texto: 'Tudo menos a barra' },
+              { valor: 'inteira', texto: 'Peça inteira' },
+            ]} />
+            <div className="grade-2">
+              <CampoNumero rotulo="Espaço entre eles" unidade="pts" inteiro min={0} valor={zp.espacoPts} onChange={(v) => gravar({ espPts: v ?? 0 })} />
+              <CampoNumero rotulo="Espaço entre fileiras" unidade="carr" inteiro min={0} valor={zp.espacoCarr} onChange={(v) => gravar({ espCarr: v ?? 0 })} />
+            </div>
+          </>
         )}
       </section>
 
-      <DeOutrosProjetos modelo={m} atualizar={atualizar} avisar={avisar} onUsar={() => undefined} />
-      <Fantasias modelo={m} atualizar={atualizar} />
-    </div>
-  );
-}
-
-/** Escolher padrão, peça e área, ver a prévia e aplicar. */
-function AplicarNaPeca({ modelo: m, atualizar, avisar }: { modelo: ModeloReceita; atualizar: Atualizar; avisar: (t: string) => void }) {
-  const lista = m.padroes ?? [];
-  const pecas = m.pecas ?? [];
-  const [pdId, setPdId] = useState<string>();
-  const [pecaId, setPecaId] = useState<string>();
-  const [area, setArea] = useState<'inteira' | 'semBarra' | 'carreiras'>('semBarra');
-  const [de, setDe] = useState<number>();
-  const [ate, setAte] = useState<number>();
-  const [espPts, setEspPts] = useState<number | undefined>(4);
-  const [espCarr, setEspCarr] = useState<number | undefined>(4);
-  const [alternar, setAlternar] = useState(true);
-  const pd = lista.find((x) => x.id === (pdId ?? lista[0]?.id));
-  const peca = pecas.find((x) => x.id === (pecaId ?? pecas[0]?.id));
-  const comp = useMemo(() => (peca ? compilarPeca(m, peca) : undefined), [m, peca]);
-  if (!lista.length || !pecas.length || !pd || !peca || !comp) {
-    return (
-      <section className="cartao">
-        <h2>Aplicar numa peça</h2>
-        <p className="descricao">{!pecas.length ? 'Crie uma peça na aba Peças para aplicar uma padronagem.' : 'Traga uma padronagem da galeria (abaixo) para aplicar numa peça.'}</p>
-      </section>
-    );
-  }
-  const total = comp.linhas.length;
-  // "Sem a barra": começa depois do primeiro grupo de carreiras (normalmente a barra).
-  const fimBarra = peca.carreiras.length > 1 ? peca.carreiras[0].vezes : 0;
-  const faixa = area === 'inteira' ? { de: 1, ate: total }
-    : area === 'semBarra' ? { de: Math.min(total, fimBarra + 1), ate: total }
-    : { de: Math.max(1, Math.min(total, de ?? 1)), ate: Math.max(1, Math.min(total, ate ?? total)) };
-  const zona: ZonaPonto = {
-    id: 'previa', ponto: '', carreiras: { de: Math.min(faixa.de, faixa.ate), ate: Math.max(faixa.de, faixa.ate) },
-    colunas: { de: 0, ate: comp.colunas - 1 }, ref: { colunas: comp.colunas, carreiras: total },
-    padrao: { id: pd.id, espacoPts: espPts ?? 0, espacoCarr: espCarr ?? 0, alternar },
-  };
-  const previa = compilarPeca(m, { ...peca, zonas: [...peca.zonas, zona] });
-  const g = comp.gauge;
-  const larg = Math.min(260, typeof window === 'undefined' ? 260 : window.innerWidth - 90);
-  const escala = previa.larguraMaxCm && previa.alturaCm ? Math.min(larg / Math.max(previa.larguraMaxCm, 1), 300 / Math.max(previa.alturaCm, 1)) : 4;
-
-  return (
-    <section className="cartao aplicar-peca">
-      <h2>Aplicar numa peça</h2>
-      <div className="aplicar-peca__corpo">
-        <div className="aplicar-peca__campos">
-          <label className="campo">
-            <span className="campo__rotulo">Padronagem</span>
-            <select className="campo__select" value={pd.id} onChange={(e) => setPdId(e.target.value)}>
-              {lista.map((x) => <option key={x.id} value={x.id}>{x.nome} ({x.colunas} × {x.linhas})</option>)}
-            </select>
-          </label>
-          <label className="campo">
-            <span className="campo__rotulo">Peça</span>
-            <select className="campo__select" value={peca.id} onChange={(e) => setPecaId(e.target.value)}>
-              {pecas.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
-            </select>
-          </label>
-          <Escolha rotulo="Onde" estilo="chips" valor={area} onChange={setArea} opcoes={[
-            { valor: 'semBarra', texto: 'Tudo menos a barra' },
-            { valor: 'inteira', texto: 'Peça inteira' },
-            { valor: 'carreiras', texto: 'Escolher carreiras' },
-          ]} />
-          {area === 'carreiras' && (
-            <div className="grade-2">
-              <CampoNumero rotulo="Da carreira" inteiro min={1} valor={de ?? 1} onChange={setDe}
-                dica={g ? `${fmt(((de ?? 1) - 1) / g.carrPorCm)} cm do início` : undefined} />
-              <CampoNumero rotulo="Até a carreira" inteiro min={1} valor={ate ?? total} onChange={setAte}
-                dica={g ? `${fmt((ate ?? total) / g.carrPorCm)} cm · a peça tem ${total}` : `a peça tem ${total}`} />
+      {zp && (
+        <section className="cartao">
+          <div className="grade-ferramentas">
+            <h2>Posição</h2>
+            <div className="linha-botoes">
+              <button type="button" className="botao botao--pequeno" onClick={() => gravar({})}>Centralizar</button>
+              <button type="button" className="botao botao--pequeno botao--perigo" onClick={() => {
+                ed.atualizar((x) => ({ ...x, pecas: x.pecas?.map((q) => (q.id === peca.id ? { ...q, zonas: q.zonas.filter((y) => y.id !== zona!.id) } : q)) }));
+                avisar('Padronagem tirada da peça');
+              }}>Tirar</button>
             </div>
-          )}
-          <div className="grade-2">
-            <CampoNumero rotulo="Espaço entre eles" unidade="pts" inteiro min={0} valor={espPts} onChange={setEspPts} />
-            <CampoNumero rotulo="Espaço entre fileiras" unidade="carr" inteiro min={0} valor={espCarr} onChange={setEspCarr} />
           </div>
-          <label className="checkbox">
-            <input type="checkbox" checked={alternar} onChange={(e) => setAlternar(e.target.checked)} />
-            <span>Alternado (cada fileira desencontrada da anterior)</span>
-          </label>
-          <p className="campo__dica">Para uma área de colunas específicas, selecione na grade da peça e use “Aplicar padronagem na área”.</p>
-          <button type="button" className="botao botao--primario" onClick={() => {
-            atualizar((x) => ({ ...x, pecas: x.pecas?.map((q) => (q.id === peca.id ? { ...q, zonas: [...q.zonas, { ...zona, id: novoId() }] } : q)) }));
-            avisar(`${pd.nome} aplicado em ${peca.nome}`);
-          }}>Aplicar {pd.nome} em {peca.nome}</button>
-        </div>
-        <figure className="aplicar-peca__previa">
-          {!g ? <p className="campo__dica">Preencha a amostra na aba Setup para ver a prévia.</p> : <svg width={(previa.larguraMaxCm || 10) * escala + 4} height={(previa.alturaCm || 10) * escala + 4} role="img" aria-label={`Prévia: ${peca.nome} com ${pd.nome}`}>
-            <Contorno modelo={m} c={previa} escala={escala} cotas={false} x={2} y={2} />
-          </svg>}
-          <figcaption className="campo__dica">Prévia</figcaption>
-        </figure>
-      </div>
-    </section>
+          <p className="campo__dica">Arraste o desenho para ajustar.</p>
+          <Grade modelo={m} c={comp} tamanho={T}
+            onArrastar={(dc, dr) => gravar({ dx: (zp.dx ?? 0) + dc, dy: (zp.dy ?? 0) + dr }, `arrastar-${zona!.id}`)} />
+        </section>
+      )}
+    </div>
   );
 }
 
@@ -624,69 +580,6 @@ export function EditorPadrao({ modelo: m, pd, ed, avisar, onApagar, prancheta, s
           <button type="button" className="botao botao--pequeno" onClick={() => { if (confirm('Limpar o desenho?')) set({ celulas: pd.celulas.map(() => '') }); }}>Limpar desenho</button>
         </div>
       </fieldset>
-    </section>
-  );
-}
-
-/** Padrões dos outros projetos da conta, para trazer uma cópia (com as cores/pontos que usam). */
-function DeOutrosProjetos({ modelo: m, atualizar, avisar, onUsar }: {
-  modelo: ModeloReceita; atualizar: Atualizar; avisar: (t: string) => void; onUsar: (id: string) => void;
-}) {
-  const [outros, setOutros] = useState<{ modelo: ModeloReceita; pd: Padrao }[]>();
-  useEffect(() => {
-    let vivo = true;
-    (async () => {
-      const lista = await repositorio.listar();
-      const r: { modelo: ModeloReceita; pd: Padrao }[] = [];
-      for (const x of lista) {
-        if (x.id === m.id || x.galeria) continue;
-        const o = await repositorio.obter(x.id).catch(() => undefined);
-        for (const pd of o?.padroes ?? []) r.push({ modelo: o!, pd });
-      }
-      if (vivo) setOutros(r);
-    })().catch(() => vivo && setOutros([]));
-    return () => { vivo = false; };
-  }, [m.id]);
-  if (!outros?.length) return null;
-
-  function usar(origem: ModeloReceita, pd: Padrao) {
-    let novoPd: Padrao | undefined;
-    atualizar((x) => {
-      // Cores/pontos usados: aproveita os deste projeto com o mesmo nome, senão traz uma cópia.
-      const fantasias = [...(x.fantasias ?? [])];
-      const mapa = new Map<string, string>();
-      for (const id of new Set(pd.celulas.filter(Boolean))) {
-        const f = origem.fantasias?.find((y) => y.id === id);
-        if (!f) continue;
-        const igual = fantasias.find((y) => y.nome.trim().toLowerCase() === f.nome.trim().toLowerCase());
-        if (igual) mapa.set(id, igual.id);
-        else { const n: Fantasia = { ...f, id: novoId() }; fantasias.push(n); mapa.set(id, n.id); }
-      }
-      novoPd = { ...pd, id: novoId(), celulas: pd.celulas.map((v) => (v ? mapa.get(v) ?? '' : '')) };
-      return { ...x, fantasias, padroes: [...(x.padroes ?? []), novoPd] };
-    });
-    if (novoPd) onUsar(novoPd.id);
-    avisar(`${pd.nome} trazido de “${origem.nome}”`);
-  }
-
-  return (
-    <section className="cartao">
-      <h2>Padronagens dos seus outros projetos</h2>
-      <p className="descricao">Traga uma cópia para este projeto, junto com as cores e pontos que ele usa. O original não muda.</p>
-      <ul className="lista-padroes">
-        {outros.map(({ modelo: o, pd }) => (
-          <li key={`${o.id}-${pd.id}`}>
-            <div className="lista-padroes__abrir">
-              <MiniPadrao modelo={o} pd={pd} />
-              <span>
-                <strong>{pd.nome}</strong>
-                <small>{pd.colunas} pts × {pd.linhas} carr · de “{o.nome}”</small>
-                <button type="button" className="botao botao--pequeno" onClick={() => usar(o, pd)}>Usar neste projeto</button>
-              </span>
-            </div>
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }

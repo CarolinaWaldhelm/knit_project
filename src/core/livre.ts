@@ -505,18 +505,37 @@ function avisosMetades(c: PecaCompilada) {
 // ---------------------------------------------------------------------------
 
 /** Ponto do padrão na célula (col, carreira n) de uma área, ou undefined no fundo/espaço. */
-export function celulaPadrao(pd: Padrao, zp: NonNullable<ZonaPonto['padrao']>, a: { de: number; cde: number; cate: number }, n: number, col: number, direcao: Peca['direcao']): string | undefined {
+export function celulaPadrao(pd: Padrao, zp: NonNullable<ZonaPonto['padrao']>, a: { de: number; cde: number; cate: number; ate?: number }, n: number, col: number, direcao: Peca['direcao']): string | undefined {
   if (pd.colunas < 1 || pd.linhas < 1) return undefined;
   const px = pd.colunas + Math.max(0, zp.espacoPts);
   const py = pd.linhas + Math.max(0, zp.espacoCarr);
   // A linha de cima do desenho fica no alto da área, como a peça é vista vestida.
-  const yTopo = direcao === 'baixo_para_cima' ? a.cate - n : n - a.cde;
+  const yTopo = (direcao === 'baixo_para_cima' ? a.cate - n : n - a.cde) - (zp.dy ?? 0);
   const faixa = Math.floor(yTopo / py);
   const desloc = zp.alternar && faixa % 2 === 1 ? Math.floor(px / 2) : 0;
-  const x = (((col - a.de - desloc) % px) + px) % px;
+  const x = (((col - a.de - desloc - (zp.dx ?? 0)) % px) + px) % px;
   const y = ((yTopo % py) + py) % py;
   if (x >= pd.colunas || y >= pd.linhas) return undefined;
+  if (zp.inteiros) {
+    // O desenho todo precisa caber na área: nada de meio motivo nas bordas.
+    const x0 = col - x, y0 = yTopo - y + (zp.dy ?? 0);
+    if (x0 < a.de || (a.ate !== undefined && x0 + pd.colunas - 1 > a.ate)) return undefined;
+    if (y0 < 0 || y0 + pd.linhas - 1 > a.cate - a.cde) return undefined;
+  }
   return pd.celulas[y * pd.colunas + x] || undefined;
+}
+
+/**
+ * Deslocamento que deixa o desenho simétrico na área: as repetições inteiras
+ * ficam no meio e o que sobra é dividido igualmente entre as bordas (nada de
+ * um motivo inteiro de um lado e meio do outro).
+ */
+export function centralizarPadrao(pd: Padrao, espacoPts: number, espacoCarr: number, largura: number, altura: number): { dx: number; dy: number } {
+  const meio = (tam: number, motivo: number, esp: number) => {
+    const n = Math.max(1, Math.floor((tam + esp) / (motivo + esp)));
+    return Math.floor((tam - (n * (motivo + esp) - esp)) / 2);
+  };
+  return { dx: meio(largura, pd.colunas, Math.max(0, espacoPts)), dy: meio(altura, pd.linhas, Math.max(0, espacoCarr)) };
 }
 
 /** Quantas repetições inteiras do padrão cabem numa área (aproximado, por faixa). */

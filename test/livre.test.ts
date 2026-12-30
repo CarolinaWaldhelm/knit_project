@@ -250,3 +250,29 @@ test('padrão desenhado repetido na área, com espaço e alternado', async () =>
   assert.equal(celula(c, c.linhas[8], 11), celula(semArea, semArea.linhas[8], 11));
   assert.match(gerarResumo({ ...m, pecas: [p] }), /padrão Bolinha \(2 pts × 2 carr, 2 pts e 1 carr de espaço, alternado; siga a grade\)/);
 });
+
+test('padronagem centralizada fica simétrica na peça', async () => {
+  const { celulaPadrao, centralizarPadrao } = await import('../src/core/livre.ts');
+  // Coração de 5 pts em 30 pts com 3 de espaço: cabem 4 (4*8-3 = 29), sobra 1 → começa no 0.
+  const pd = { id: 'c', nome: 'c', colunas: 5, linhas: 4, celulas: Array(20).fill('f1') };
+  assert.deepEqual(centralizarPadrao(pd, 3, 2, 30, 10), { dx: 0, dy: 0 });
+  // Em 40 pts: cabem 5 (5*8-3 = 37), sobram 3 → 1 de um lado e 2 do outro.
+  const { dx } = centralizarPadrao(pd, 3, 2, 40, 10);
+  assert.equal(dx, 1);
+  const zp = { id: 'c', espacoPts: 3, espacoCarr: 2, alternar: false, dx, dy: 0 };
+  const a = { de: 0, cde: 1, cate: 10 };
+  const linha = Array.from({ length: 40 }, (_, col) => (celulaPadrao(pd, zp, a, 10, col, 'baixo_para_cima') ? 'x' : '.')).join('');
+  assert.equal(linha, '.xxxxx...xxxxx...xxxxx...xxxxx...xxxxx..');
+});
+
+test('padronagem só com desenhos inteiros não corta nas bordas', async () => {
+  const { celulaPadrao } = await import('../src/core/livre.ts');
+  const pd = { id: 'c', nome: 'c', colunas: 5, linhas: 4, celulas: Array(20).fill('f1') };
+  // Deslocado 3 para a direita em 20 pts: o primeiro (0–4) passaria da borda à esquerda se andasse mais.
+  const zp = { id: 'c', espacoPts: 3, espacoCarr: 0, alternar: false, dx: 3, dy: 0, inteiros: true };
+  const a = { de: 0, ate: 19, cde: 1, cate: 4 };
+  const linha = Array.from({ length: 20 }, (_, col) => (celulaPadrao(pd, zp, a, 4, col, 'baixo_para_cima') ? 'x' : '.')).join('');
+  assert.equal(linha, '...xxxxx...xxxxx....');
+  // Fileira que não cabe inteira na altura (dy = 1 empurra a de baixo para fora) some.
+  assert.equal(celulaPadrao(pd, { ...zp, dy: 1 }, a, 1, 3, 'baixo_para_cima'), undefined);
+});

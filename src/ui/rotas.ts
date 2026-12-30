@@ -10,7 +10,7 @@ export function lerRota(hash = location.hash): Rota {
   const [, tela, id, passo, pecaId] = hash.replace(/^#/, '').split('/');
   if (tela === 'modelo' && id) {
     const p = PASSOS.includes(passo as Passo) ? (passo as Passo) : 'setup';
-    return { tela: 'modelo', id, passo: p, pecaId: p === 'pecas' && pecaId ? decodeURIComponent(pecaId) : undefined };
+    return { tela: 'modelo', id, passo: p, pecaId: (p === 'pecas' || p === 'padroes') && pecaId ? decodeURIComponent(pecaId) : undefined };
   }
   if (tela === 'novo') return { tela: 'novo' };
   if (tela === 'padroes' || tela === 'galeria') return { tela: 'home', aba: 'padroes', padraoId: id ? decodeURIComponent(id) : undefined };

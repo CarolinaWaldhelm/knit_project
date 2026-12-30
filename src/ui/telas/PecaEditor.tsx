@@ -229,7 +229,7 @@ function trazerDaGaleria(x: ModeloReceita, galeria: Fantasia[]): ModeloReceita {
 }
 
 /** Largura de um elemento, acompanhando a tela. */
-function useLargura(ref: React.RefObject<HTMLElement | null>): number {
+export function useLargura(ref: React.RefObject<HTMLElement | null>): number {
   const [w, setW] = useState(() => (typeof window === 'undefined' ? 700 : Math.min(window.innerWidth, 1240) - 40));
   useLayoutEffect(() => {
     const el = ref.current;
@@ -434,6 +434,12 @@ export function PecaEditor({ modelo: m, pecaId, ed, avisar }: { modelo: ModeloRe
             ? <><Grade modelo={m} c={c} tamanho={T} selecao={sel} onSelecao={setSel} selecionar={false} cotas={compacto ? 'compacto' : true} /><LegendaGrade modelo={m} c={c} /></>
             : <p className="descricao">A grade aparece aqui quando você adicionar a primeira carreira.</p>}
         </section>
+        {c.linhas.length > 0 && (
+          <nav className="rodape-passos">
+            <a className="botao" href={hrefRota({ tela: 'modelo', id: m.id, passo: 'pecas' })}>‹ Criar outra peça</a>
+            <a className="botao botao--primario" href={hrefRota({ tela: 'modelo', id: m.id, passo: 'padroes', pecaId: peca.id })}>Padronagens ›</a>
+          </nav>
+        )}
       </div>
     </div>
   );
