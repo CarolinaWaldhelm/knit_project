@@ -1,5 +1,5 @@
 import { useId, useMemo } from 'react';
-import { celula, contorno, fatorDeitada, medidasContorno, type MedidasContorno, type PecaCompilada } from '../../core/livre.ts';
+import { celula, contorno, fatorDeitada, larguraDesenhoCm, medidasContorno, type MedidasContorno, type PecaCompilada } from '../../core/livre.ts';
 import { fmt } from '../../core/calculos.ts';
 import type { ModeloReceita } from '../../core/modelo.ts';
 
@@ -24,7 +24,7 @@ export function Contorno({ modelo: m, c, escala, cotas = true, x = 0, y = 0 }: {
   const larguraMontagem = (c.montagem / g.ptsPorCm) * f;
   const ultima = c.linhas[c.linhas.length - 1];
   const larguraFinal = ultima ? (ultima.depois / g.ptsPorCm) * f : larguraMontagem;
-  const larguraTotal = (c.colunas / g.ptsPorCm) * f;
+  const larguraTotal = larguraDesenhoCm(c);
   // Em redondo o desenho é o tubo deitado: mostra a largura deitada e a volta inteira.
   const rot = (w: number) => (f < 1 ? `${fmt(w)} cm · volta de ${fmt(w / f)} cm` : `${fmt(w)} cm`) + ` · ${Math.round((w / f) * g.ptsPorCm)} pts`;
   return (
@@ -273,7 +273,7 @@ function Cotas({ md, H, sx, sy, larguraTotal, pts1cm, fixos = [] }: {
 export function MiniContorno({ modelo, c, tamanho = 64 }: { modelo: ModeloReceita; c: PecaCompilada; tamanho?: number }) {
   const g = c.gauge;
   if (!g || !c.linhas.length) return <svg width={tamanho} height={tamanho} aria-hidden="true" className="mini-contorno" />;
-  const w = (c.colunas / g.ptsPorCm) * fatorDeitada(c);
+  const w = larguraDesenhoCm(c);
   const e = (tamanho - 8) / Math.max(w, c.alturaCm);
   return (
     <svg width={tamanho} height={tamanho} aria-hidden="true" className="mini-contorno">
@@ -290,7 +290,7 @@ function desenharPontos(m: ModeloReceita, c: PecaCompilada): string | undefined 
   const L = c.linhas.length;
   if (typeof document === 'undefined' || !L || !c.colunas || L * c.colunas > 400_000) return undefined;
   const cv = document.createElement('canvas');
-  cv.width = c.colunas; cv.height = L;
+  cv.width = c.colunasFrente ?? c.colunas; cv.height = L;
   const ctx = cv.getContext('2d');
   if (!ctx) return undefined;
   const cores = new Map<string, string>();
@@ -299,7 +299,9 @@ function desenharPontos(m: ModeloReceita, c: PecaCompilada): string | undefined 
   let algo = false;
   c.linhas.forEach((l, i) => {
     const yy = sobe ? L - 1 - i : i;
-    for (let col = l.esq; col < l.esq + l.depois; col++) {
+    // Em redondo, o desenho é a frente: só a primeira parte de cada carreira.
+    const t = l.partes ? l.partes[0] : { esq: l.esq, n: l.depois };
+    for (let col = t.esq; col < t.esq + t.n; col++) {
       const p = celula(c, l, col);
       if (!p || p === 'meia' || p === 'pb' || p === 'mpa' || p === 'pa' || p === 'pbx') continue;
       ctx.fillStyle = cores.get(p) ?? (p === 'trico' ? 'rgba(90, 50, 65, 0.2)' : 'rgba(90, 50, 65, 0.1)');

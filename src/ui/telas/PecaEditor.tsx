@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { fmt } from '../../core/calculos.ts';
 import {
-  compilarPeca, fatorDeitada, infoPonto, lerPosicoes, montagemDaMetade, nomeZona, PONTOS_LIVRE, pontoBase, repeticoesNaArea, zonaAtual,
+  compilarPeca, distribuirPosicoes, fatorDeitada, pontosDaFrente, infoPonto, lerPosicoes, montagemDaMetade, nomeZona, PONTOS_LIVRE, pontoBase, repeticoesNaArea, zonaAtual,
   type GrupoCompilado, type LinhaCompilada, type PecaCompilada,
 } from '../../core/livre.ts';
 import type { Fantasia, GrupoCarreiras, ModeloReceita, Peca, PontoLivre, VistaPeca, ZonaPonto } from '../../core/modelo.ts';
@@ -56,6 +56,15 @@ function GrupoEditor({ g, gc, fimAnterior, c, opcoes, ladoUnico, onChange, onMov
   const cm = (pts: number) => (gauge ? `${fmt(pts / gauge.ptsPorCm)} cm` : '');
   const titulo = !gc ? 'Carreira' : gc.de === gc.ate ? `Carreira ${gc.de}` : `Carreiras ${gc.de}–${gc.ate}`;
   const difere = fimAnterior !== undefined && fimAnterior !== g.pontos;
+  const redondo = c.peca.emRedondo;
+  const fr = pontosDaFrente(g.pontos);
+  const ultima = gc ? c.linhas[gc.ate - 1] : undefined;
+  // Quantas: o app distribui as posições em intervalos iguais (em redondo, pela volta toda).
+  const quantas = (tipo: 'diminuir' | 'aumentar') => (
+    <CampoNumero rotulo={`Quantas ${tipo === 'diminuir' ? 'diminuições' : 'aumentos'}, ${titulo}`} ocultarRotulo inteiro min={0} placeholder="qtd"
+      valor={g[tipo]?.length || undefined}
+      onChange={(q) => onChange({ ...g, [tipo]: q ? distribuirPosicoes(g.pontos, q, tipo, redondo) : undefined })} />
+  );
   return (
     <li className={`tc__grupo${difere ? ' tc__grupo--difere' : ''}`}>
       <div className="tc__linha">
@@ -76,15 +85,17 @@ function GrupoEditor({ g, gc, fimAnterior, c, opcoes, ladoUnico, onChange, onMov
         </span>
         <span className="tc__cel" data-rot="Largura (pts)">
           <CampoNumero rotulo={`Largura em pontos, ${titulo}`} ocultarRotulo inteiro min={1} valor={g.pontos} onChange={(v) => v && onChange({ ...g, pontos: v })} />
+          {redondo && g.pontos > 1 && <small className="tc__metades">frente 1–{fr} · costas {fr + 1}–{g.pontos}</small>}
         </span>
         <span className="tc__cel" data-rot="Diminuir">
-          <CampoPosicoes rotulo={`Diminuir nos pontos, ${titulo}`} valor={g.diminuir} onChange={(diminuir) => onChange({ ...g, diminuir })} />
+          <span className="tc__qtd">{quantas('diminuir')}<CampoPosicoes rotulo={`Diminuir nos pontos, ${titulo}`} valor={g.diminuir} onChange={(diminuir) => onChange({ ...g, diminuir })} /></span>
         </span>
         <span className="tc__cel" data-rot="Aumentar">
-          <CampoPosicoes rotulo={`Aumentar depois dos pontos, ${titulo}`} valor={g.aumentar} onChange={(aumentar) => onChange({ ...g, aumentar })} />
+          <span className="tc__qtd">{quantas('aumentar')}<CampoPosicoes rotulo={`Aumentar depois dos pontos, ${titulo}`} valor={g.aumentar} onChange={(aumentar) => onChange({ ...g, aumentar })} /></span>
         </span>
         <span className="tc__cel tc__res" data-rot="Termina com">
-          {gc ? <><strong>{gc.pontosFim} pts</strong>{gauge && <small>{cm(gc.pontosFim)}{f < 1 ? ' de volta' : ''}</small>}</> : '—'}
+          {gc ? <><strong>{gc.pontosFim} pts</strong>{gauge && <small>{cm(gc.pontosFim)}{f < 1 ? ' de volta' : ''}</small>}
+            {redondo && ultima?.frente !== undefined && <small>frente {ultima.frente} · costas {ultima.depois - ultima.frente}</small>}</> : '—'}
         </span>
         <span className="tc__cel tc__res" data-rot="Altura">
           {gauge ? <><strong>{fmt(gc?.alturaAcumCm ?? 0)} cm</strong><small>+{fmt(g.vezes / gauge.carrPorCm)} cm</small></> : '—'}
@@ -192,12 +203,6 @@ export function encadear(antes: GrupoCarreiras[], depois: GrupoCarreiras[]): Gru
   return out;
 }
 
-/** Posição (contada do começo da carreira) da célula `col` da grade. */
-function posicaoDaColuna(l: LinhaCompilada, col: number): number {
-  const i = Math.min(l.antes - 1, Math.max(0, col - l.esq));
-  return l.lado === 'direito' ? l.antes - i : i + 1;
-}
-
 const GAL = 'galeria:';
 
 /** Troca os pontos escolhidos da galeria por uma cópia no projeto (reaproveita um de mesmo nome). */
@@ -247,10 +252,11 @@ export function useLargura(ref: React.RefObject<HTMLElement | null>): number {
  * tipo: as do começo ficam iguais e as do fim acompanham o fim da carreira.
  * Na primeira vez: um ponto depois do primeiro e um antes do último.
  */
-export function repetirPosicoes(grupos: GrupoCarreiras[], tipo: 'diminuir' | 'aumentar', pontos: number): number[] | undefined {
+export function repetirPosicoes(grupos: GrupoCarreiras[], tipo: 'diminuir' | 'aumentar', pontos: number, emRedondo = false): number[] | undefined {
   const ref = [...grupos].reverse().find((x) => x[tipo]?.length);
   const pos = ref
     ? ref[tipo]!.map((q) => (q <= ref.pontos / 2 ? q : pontos - (ref.pontos - q)))
+    : emRedondo ? distribuirPosicoes(pontos, 2, tipo, true)
     : tipo === 'diminuir' ? [2, pontos - 2] : [1, pontos - 1];
   const ok = [...new Set(pos)].filter((q) => q >= 1 && q < pontos).sort((a, b) => a - b);
   return ok.length ? ok : undefined;
@@ -310,7 +316,7 @@ export function PecaEditor({ modelo: m, pecaId, ed, avisar }: { modelo: ModeloRe
     const ultimo = p.carreiras[p.carreiras.length - 1];
     const pontos = fimTotal ?? (g ? Math.round(20 * g.ptsPorCm) : 40);
     const novo: GrupoCarreiras = { id: novoId(), pontos, ponto: ultimo?.ponto ?? pontoBase(m.tecnica), vezes: 1 };
-    if (tipo !== 'reta') novo[tipo] = repetirPosicoes(p.carreiras, tipo, pontos);
+    if (tipo !== 'reta') novo[tipo] = repetirPosicoes(p.carreiras, tipo, pontos, p.emRedondo);
     return { ...p, carreiras: [...p.carreiras, novo] };
   });
   const verGrupo = (gc: GrupoCompilado) => {

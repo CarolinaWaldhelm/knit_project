@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { fmt } from '../../core/calculos.ts';
-import { compilarTodas, fatorDeitada, medidasContorno, type PecaCompilada } from '../../core/livre.ts';
+import { compilarTodas, fatorDeitada, larguraDesenhoCm, medidasContorno, type PecaCompilada } from '../../core/livre.ts';
 import type { ModeloReceita, VistaPeca } from '../../core/modelo.ts';
 import { Contorno, margensCotas } from '../componentes/Contorno.tsx';
 import { hrefRota } from '../rotas.ts';
@@ -28,7 +28,7 @@ export function Esquema({ modelo: m }: { modelo: ModeloReceita }) {
       </section>
     );
   }
-  const deitada = (c: PecaCompilada) => (c.colunas / c.gauge!.ptsPorCm) * fatorDeitada(c);
+  const deitada = (c: PecaCompilada) => larguraDesenhoCm(c);
   const medidas = new Map(comp.map((c) => [c.peca.id, medidasContorno(c)]));
   const margem = (c: PecaCompilada) => margensCotas(medidas.get(c.peca.id));
   const largura = (cs: PecaCompilada[]) => cs.reduce((s, c) => s + deitada(c), 0) + FOLGA_CM * Math.max(0, cs.length - 1);

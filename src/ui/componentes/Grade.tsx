@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type PointerEvent } from 'react';
-import { celula, colunaMeio, infoPonto, type LinhaCompilada, type PecaCompilada } from '../../core/livre.ts';
+import { celula, colunaMeio, colunasDaLinha, infoPonto, trechosDaLinha, type LinhaCompilada, type PecaCompilada } from '../../core/livre.ts';
 import type { ModeloReceita } from '../../core/modelo.ts';
 import { fmt } from '../../core/calculos.ts';
 
@@ -87,13 +87,13 @@ export function Grade(props: {
     let blocoAnterior = '';
     for (const l of c.linhas) {
       const y = yDe(l.n);
-      for (let col = l.esq; col < l.esq + l.depois; col++) {
+      colunasDaLinha(l).forEach((col, ic) => {
         const p = celula(c, l, col)!;
         const x = MARGEM_ESQ + col * T;
         const info = infoPonto(m, p);
         ctx.fillStyle = info.cor ?? (p === 'trico' ? k.fundo : k.cartao);
         ctx.fillRect(x, y, T, T);
-        const marca = l.marcas?.[col - l.esq];
+        const marca = l.marcas?.[ic];
         if (marca) {
           // Diminuição (2 juntos) ▼ e aumento ▲ no ponto onde acontecem.
           ctx.fillStyle = marca === 'dim' ? k.erro : k.info;
@@ -104,17 +104,20 @@ export function Grade(props: {
           ctx.font = fonteCel;
           ctx.fillText(info.simbolo, x + T / 2, y + T / 2 + 0.5);
         }
-      }
+      });
       if (T >= 5) {
         ctx.strokeStyle = k.borda;
         ctx.lineWidth = 1;
         ctx.beginPath();
-        for (let col = l.esq; col <= l.esq + l.depois; col++) {
-          const x = MARGEM_ESQ + col * T + 0.5;
-          ctx.moveTo(x, y); ctx.lineTo(x, y + T);
+        for (const t of trechosDaLinha(l)) {
+          if (!t.n) continue;
+          for (let col = t.esq; col <= t.esq + t.n; col++) {
+            const x = MARGEM_ESQ + col * T + 0.5;
+            ctx.moveTo(x, y); ctx.lineTo(x, y + T);
+          }
+          ctx.moveTo(MARGEM_ESQ + t.esq * T, y + 0.5); ctx.lineTo(MARGEM_ESQ + (t.esq + t.n) * T, y + 0.5);
+          ctx.moveTo(MARGEM_ESQ + t.esq * T, y + T - 0.5); ctx.lineTo(MARGEM_ESQ + (t.esq + t.n) * T, y + T - 0.5);
         }
-        ctx.moveTo(MARGEM_ESQ + l.esq * T, y + 0.5); ctx.lineTo(MARGEM_ESQ + (l.esq + l.depois) * T, y + 0.5);
-        ctx.moveTo(MARGEM_ESQ + l.esq * T, y + T - 0.5); ctx.lineTo(MARGEM_ESQ + (l.esq + l.depois) * T, y + T - 0.5);
         ctx.stroke();
       }
       // Linha forte onde muda o bloco.
@@ -403,13 +406,18 @@ function desenharCotas(ctx: CanvasRenderingContext2D, c: PecaCompilada, T: numbe
   const nBaixo = sobe ? 1 : N, nCima = sobe ? N : 1;
   const lb = linhaDe(nBaixo), lc = linhaDe(nCima);
   const yb = TOPO + N * T + MARGEM_BAIXO + 16;
-  seta(E + lb.esq * T, yb, E + (lb.esq + lb.depois) * T, yb);
-  etiqueta(`${lb.depois} pts${cm(lb.depois)}`, E + (lb.esq + lb.depois / 2) * T, yb, 'center');
-  if (lc.depois !== lb.depois) {
-    const yc = TOPO - 16;
-    seta(E + lc.esq * T, yc, E + (lc.esq + lc.depois) * T, yc);
-    etiqueta(`${lc.depois} pts${cm(lc.depois)}`, E + (lc.esq + lc.depois / 2) * T, yc, 'center');
-  }
+  // Em redondo: uma medida para a frente e outra para as costas.
+  const larguras = (l: LinhaCompilada, y: number) => {
+    const ts = trechosDaLinha(l);
+    ts.forEach((t, i) => {
+      if (!t.n) return;
+      const nome = ts.length === 2 ? (i === 0 ? 'frente ' : 'costas ') : '';
+      seta(E + t.esq * T, y, E + (t.esq + t.n) * T, y);
+      etiqueta(`${nome}${t.n} pts${cm(t.n)}`, E + (t.esq + t.n / 2) * T, y, 'center');
+    });
+  };
+  larguras(lb, yb);
+  if (lc.depois !== lb.depois) larguras(lc, TOPO - 16);
   // Altura total, na ponta direita.
   const xa = direita + (compacto ? 104 : 146);
   seta(xa, TOPO, xa, TOPO + N * T);
@@ -434,7 +442,8 @@ function desenharCotas(ctx: CanvasRenderingContext2D, c: PecaCompilada, T: numbe
     if (y - ultimoY < 28 && i > 0) return;
     ultimoY = y;
     const l = linhaDe(gc.ate);
-    const xBorda = E + (l.esq + l.depois) * T;
+    const ult = trechosDaLinha(l).at(-1)!;
+    const xBorda = E + (ult.esq + ult.n) * T;
     ctx.setLineDash([2, 3]);
     ctx.beginPath(); ctx.moveTo(xBorda + 2, y); ctx.lineTo(direita + (compacto ? 14 : 20), y); ctx.stroke();
     ctx.setLineDash([]);
@@ -452,7 +461,7 @@ function desenharCotas(ctx: CanvasRenderingContext2D, c: PecaCompilada, T: numbe
 /** Legenda dos símbolos usados na peça. */
 export function LegendaGrade({ modelo: m, c }: { modelo: ModeloReceita; c: PecaCompilada }) {
   const usados = new Set<string>();
-  const amostra = (l: LinhaCompilada) => { for (let col = l.esq; col < l.esq + l.depois; col++) usados.add(celula(c, l, col)!); };
+  const amostra = (l: LinhaCompilada) => { for (const col of colunasDaLinha(l)) usados.add(celula(c, l, col)!); };
   c.linhas.forEach(amostra);
   return (
     <ul className="legenda">

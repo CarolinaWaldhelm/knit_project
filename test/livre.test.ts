@@ -290,3 +290,39 @@ test('desenho colado à mão e borracha', async () => {
   assert.deepEqual(areaDoCarimbo(pd, { col: 3, n: 1 }, 30, 10, 'cima_para_baixo'), { de: 3, ate: 7, cde: 1, cate: 4, dx: 0, dy: 0 });
   assert.equal(areaDoCarimbo(pd, { col: 40, n: 5 }, 30, 10, 'baixo_para_cima'), undefined);
 });
+
+test('distribuir diminuições: intervalos iguais, simétricos', async () => {
+  const { distribuirPosicoes } = await import('../src/core/livre.ts');
+  assert.deepEqual(distribuirPosicoes(184, 2, 'diminuir', true), [2, 94]);
+  assert.deepEqual(distribuirPosicoes(184, 4, 'diminuir', true), [2, 48, 94, 140]);
+  assert.deepEqual(distribuirPosicoes(184, 2, 'aumentar', true), [1, 93]);
+  // no plano: simétrico em relação ao meio
+  const p = distribuirPosicoes(100, 4, 'diminuir', false);
+  assert.equal(p.length, 4);
+  assert.equal(p[0] - 1, 100 - (p[3] + 1));
+});
+
+test('em redondo: frente e costas lado a lado, cada uma com as suas diminuições', async () => {
+  const { compilarPeca, colunasDaLinha, contorno } = await import('../src/core/livre.ts');
+  const m = casaco();
+  const p = { ...m.pecas![0], emRedondo: true, zonas: [], carreiras: [
+    { id: 'a', pontos: 184, ponto: 'meia', vezes: 4 },
+    { id: 'b', pontos: 184, ponto: 'meia', vezes: 3, diminuir: [2, 94] },
+  ] };
+  const c = compilarPeca(m, p);
+  const ult = c.linhas.at(-1)!;
+  assert.equal(ult.depois, 178);
+  assert.equal(ult.frente, 89);
+  assert.equal(ult.partes!.length, 2);
+  // a frente fica à esquerda, uma coluna vazia, depois as costas
+  assert.equal(c.colunasFrente, 92);
+  assert.equal(ult.partes![1].esq >= 93, true);
+  assert.equal(colunasDaLinha(ult).length, 178);
+  // a diminuição das costas continua no 2º ponto das costas (a frente tinha 90 antes desta carreira)
+  const ev = ult.eventos.find((e) => e.tipo === 'diminuicao')!;
+  assert.deepEqual(ev.posicoes, [2, 92]);
+  // o desenho é a frente: ~92 pts de largura, não 184
+  const xs = contorno(c).map((q) => q.x);
+  const larg = Math.max(...xs) - Math.min(...xs);
+  assert.ok(Math.abs(larg - 92 / c.gauge!.ptsPorCm) < 1e-6);
+});
