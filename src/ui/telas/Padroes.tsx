@@ -289,7 +289,8 @@ function PadronagemNaPeca({ modelo: m, peca, ed, avisar }: { modelo: ModeloRecei
               <span className="linha-botoes">
                 <button type="button" className="botao botao--pequeno" aria-label="Diminuir" onClick={() => setTam(Math.max(1, T <= 4 ? T - 1 : T - 2))}>−</button>
                 <button type="button" className="botao botao--pequeno" aria-label="Aumentar" onClick={() => setTam(Math.min(36, T < 4 ? Math.floor(T) + 1 : T + 2))}>+</button>
-                <button type="button" className="botao botao--pequeno" aria-label="Desfazer" onClick={ed.desfazer} disabled={!ed.podeDesfazer}>↶</button>
+                <button type="button" className="botao botao--pequeno" onClick={ed.desfazer} disabled={!ed.podeDesfazer}>↶ Desfazer</button>
+                <button type="button" className="botao botao--pequeno" onClick={ed.refazer} disabled={!ed.podeRefazer}>↷ Refazer</button>
               </span>
             </div>
             <p className="campo__dica">{DICA[ferramenta]}</p>
