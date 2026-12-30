@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { compilarTodas, instrucaoCarreira, metadeDaLinha, montagemDaMetade, NOME_METADE, nomeTextura, nomeZona, textoEvento, zonaAtual, type LadoMetade, type PecaCompilada } from '../../core/livre.ts';
+import { compilarTodas, instrucaoCarreira, metadeDaLinha, montagemDaMetade, NOME_METADE, type LadoMetade } from '../../core/livre.ts';
 import type { ModeloReceita } from '../../core/modelo.ts';
 import { lerProgresso, marcarProgresso, observarProgresso } from '../../storage/progresso.ts';
 import { useEstadoSync } from '../sessao.ts';
@@ -8,25 +8,6 @@ import { Escolha } from '../componentes/Escolha.tsx';
 import { Grade } from '../componentes/Grade.tsx';
 import { hrefRota } from '../rotas.ts';
 import { nuvemConfigurada } from '../../config.ts';
-
-/** O que muda nas próximas carreiras: aumentos/diminuições, troca de trecho e início/fim de áreas de ponto. */
-function proximasMudancas(m: ModeloReceita, c: PecaCompilada, desde: number, max = 4): { n: number; texto: string }[] {
-  const r: { n: number; texto: string }[] = [];
-  const zonas = c.peca.zonas.filter((z) => !z.apagar).map((z) => ({ z, a: zonaAtual(z, c.colunas, c.linhas.length) }));
-  for (let n = desde + 1; n <= c.linhas.length && r.length < max; n++) {
-    const l = c.linhas[n - 1];
-    const partes: string[] = [];
-    const anterior = c.linhas[n - 2];
-    if (anterior && l.ponto !== anterior.ponto) partes.push(`passa para ${nomeTextura(m, l.ponto)}`);
-    for (const { z, a } of zonas) {
-      if (a.cde === n) partes.push(`começa a área de ${nomeZona(m, z)}`);
-      if (a.cate + 1 === n) partes.push(`acaba a área de ${nomeZona(m, z)} (volta ao ponto da carreira)`);
-    }
-    for (const e of l.eventos) partes.push(textoEvento(e) + (e.rep ? ` (${e.rep.i}ª de ${e.rep.total})` : ''));
-    if (partes.length) r.push({ n, texto: partes.join('; ') });
-  }
-  return r;
-}
 
 export function Tricotar({ modelo: m }: { modelo: ModeloReceita }) {
   const comp = useMemo(() => compilarTodas(m).filter((c) => c.linhas.length), [m]);
@@ -64,7 +45,6 @@ export function Tricotar({ modelo: m }: { modelo: ModeloReceita }) {
   };
   const terminou = atual > N;
   const l = c.linhas[atual - 1];
-  const proximas = proximasMudancas(m, c, terminou ? N : atual);
   const rep = l?.eventos.find((e) => e.rep)?.rep;
 
   return (
@@ -116,15 +96,6 @@ export function Tricotar({ modelo: m }: { modelo: ModeloReceita }) {
           <p className="aviso aviso--info">O progresso está salvo só neste aparelho: falta rodar o schema.sql atualizado no Supabase.</p>
         )}
       </section>
-
-      {proximas.length > 0 && (
-        <section className="cartao">
-          <h2>Próximas mudanças</h2>
-          <ul className="marcacoes">
-            {proximas.map((p) => <li key={p.n}><span><strong>Carreira {p.n}:</strong> {p.texto}</span></li>)}
-          </ul>
-        </section>
-      )}
 
       <section className="cartao">
         <h2>Grade</h2>

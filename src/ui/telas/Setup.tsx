@@ -5,9 +5,7 @@ import { Avisos } from '../componentes/Avisos.tsx';
 import { CampoNumero } from '../componentes/CampoNumero.tsx';
 import { Escolha } from '../componentes/Escolha.tsx';
 import { Simulador, tecidoSimulado } from '../componentes/Simulador.tsx';
-import { CalculadoraTex } from '../componentes/CalculadoraTex.tsx';
 import { resultadoTex } from '../../core/tex.ts';
-import { useState } from 'react';
 import { amostraPrincipal, type Derivados } from '../derivados.ts';
 import { gaugeDoModelo, pecasDaReceita } from '../novoModelo.ts';
 import { equivalencias, lerReceita } from '../../core/receita.ts';
@@ -26,7 +24,6 @@ export function Setup({ modelo: m, d, atualizar }: { modelo: ModeloReceita; d: D
   const a = amostraPrincipal(m);
   const pontos = PONTOS[m.tecnica];
   const infoPonto = pontos.find((p) => p.codigo === m.ponto.codigo);
-  const [calcAberta, setCalcAberta] = useState(false);
   const texCalculado = m.fio.rotulo?.metros && m.fio.rotulo?.gramas ? texDoRotulo(m.fio.rotulo.metros, m.fio.rotulo.gramas) : undefined;
   const texAtual = m.fio.tex ?? (texCalculado ? Math.round(texCalculado) : undefined);
   const r = texAtual ? resultadoTex(texAtual, true) : undefined;
@@ -36,6 +33,10 @@ export function Setup({ modelo: m, d, atualizar }: { modelo: ModeloReceita; d: D
 
   const setAmostra = (p: Partial<Amostra>) =>
     atualizar((x) => ({ ...x, amostras: x.amostras.map((y) => (y.id === x.amostraPrincipalId ? { ...y, ...p } : y)) }));
+  const setNovelo = (k: 'metros' | 'gramas', v?: number) => atualizar((x) => {
+    const r = { metros: x.fio.rotulo?.metros ?? 0, gramas: x.fio.rotulo?.gramas ?? 0, [k]: v ?? 0 };
+    return { ...x, fio: { ...x.fio, rotulo: r.metros || r.gramas ? r : undefined } };
+  });
   const setPonto = (f: (p: ConfigPonto) => ConfigPonto) => atualizar((x) => ({ ...x, ponto: f(x.ponto) }));
   const setFantasia = (p: Partial<PontoFantasia>) =>
     setPonto((x) => ({ ...x, fantasia: { legenda: '', ...x.fantasia, ...p } }));
@@ -54,16 +55,13 @@ export function Setup({ modelo: m, d, atualizar }: { modelo: ModeloReceita; d: D
           valor={m.ferramenta.diametroMm || undefined}
           dica={faixa ? `Para esse fio, o usual é ${fmt(faixa[0], 2)}–${fmt(faixa[1], 2)} mm` : undefined}
           onChange={(n) => atualizar((x) => ({ ...x, ferramenta: { ...x.ferramenta, diametroMm: n ?? 0 } }))} />
-        <CampoNumero rotulo="TEX da linha" min={1} valor={texAtual}
-          dica="Vem na embalagem da lã."
+        <CampoNumero rotulo="TEX da linha" min={1} valor={m.fio.tex}
+          dica={!m.fio.tex && texCalculado ? `Calculado pelo novelo: ${fmt(texCalculado, 0)} tex` : 'Vem na embalagem da lã.'}
           onChange={(tex) => atualizar((x) => ({ ...x, fio: { ...x.fio, tex } }))} />
-        {!calcAberta && <button type="button" className="link setup__calc" onClick={() => setCalcAberta(true)}>Não sabe o TEX? Calcule aqui</button>}
-        {calcAberta && (
-          <CalculadoraTex onFechar={() => setCalcAberta(false)} onUsar={(tex) => {
-            atualizar((x) => ({ ...x, fio: { ...x.fio, tex } }));
-            setCalcAberta(false);
-          }} />
-        )}
+        <div className="grade-2">
+          <CampoNumero rotulo="Peso do novelo" unidade="g" min={1} valor={m.fio.rotulo?.gramas || undefined} onChange={(v) => setNovelo('gramas', v)} />
+          <CampoNumero rotulo="Metragem do novelo" unidade="m" min={1} valor={m.fio.rotulo?.metros || undefined} onChange={(v) => setNovelo('metros', v)} />
+        </div>
       </section>
 
       <section className="cartao">

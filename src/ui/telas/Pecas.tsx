@@ -47,7 +47,7 @@ export function Pecas({ modelo: m, atualizar, avisar }: { modelo: ModeloReceita;
 
   return (
     <div className="setup">
-      {comp.some((c) => c.linhas.length > 0) && <RolosDeLa modelo={m} est={fio} atualizar={atualizar} />}
+      {comp.some((c) => c.linhas.length > 0) && <RolosDeLa modelo={m} est={fio} />}
       {m.derivadoDe && (
         <section className="cartao cartao--destaque">
           <h2>Adaptação de “{m.derivadoDe.nome}”</h2>

@@ -12,7 +12,7 @@ export function CartaoFio({ est, modeloId }: { est: EstimativaFio; modeloId: str
         <p className="descricao">Monte as peças para calcular.</p>
       ) : est.gramas === undefined ? (
         <p className="descricao">
-          Pese a amostra e anote o peso no <a href={setup}>Setup</a> (cartão Amostra). Com o peso e o rótulo do novelo, o app calcula quantos novelos comprar.
+          Pese a amostra e anote o peso no <a href={setup}>Setup</a> (cartão Amostra). Com ele e o peso do novelo, o app calcula quantos novelos comprar.
         </p>
       ) : (
         <>
@@ -30,7 +30,7 @@ export function CartaoFio({ est, modeloId }: { est: EstimativaFio; modeloId: str
             <p className="campo__dica">Já com {fmt(MARGEM_FIO * 100, 0)}% de margem e arredondado para cima. Compre do mesmo lote de tingimento.</p>
           )}
           {est.falta.includes('rotulo') && (
-            <p className="descricao">Para saber os novelos, preencha metros e peso do novelo no <a href={setup}>Setup</a> (Dados do rótulo).</p>
+            <p className="descricao">Para saber os novelos, preencha no <a href={setup}>Setup</a> o peso do novelo (ou a metragem e o TEX).</p>
           )}
           {est.partes.length > 1 && (
             <ul className="cartao-fio__partes">
