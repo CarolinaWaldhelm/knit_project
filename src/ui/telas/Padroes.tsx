@@ -218,6 +218,24 @@ function PadronagemNaPeca({ modelo: m, peca, ed, avisar }: { modelo: ModeloRecei
     ed.atualizar((x) => comZonas(x, (zs) => zs.map((z) => (z.id === sel.id ? carimbo(selPd, z.id, ancora) : z))), `setas-${sel.id}`);
   }
 
+  /** Cola uma cópia do desenho selecionado no próximo quadrado de 10 × 10 (na mesma posição dentro dele). */
+  function proximoQuadrado() {
+    if (!sel || !selPd) return;
+    const a = sel.padrao!.ancora!;
+    const passoX = Math.max(10, Math.ceil(selPd.colunas / 10) * 10);
+    const passoY = Math.max(10, Math.ceil(selPd.linhas / 10) * 10);
+    let ancora = { col: a.col + passoX, n: a.n };
+    if (ancora.col + selPd.colunas > comp.colunas) {
+      // Acabou a fileira: volta para o primeiro quadrado e desce uma fileira de quadrados.
+      ancora = { col: ((a.col % passoX) + passoX) % passoX, n: sobe ? a.n - passoY : a.n + passoY };
+    }
+    const fim = sobe ? ancora.n - selPd.linhas + 1 < 1 : ancora.n + selPd.linhas - 1 > N;
+    if (fim) { avisar('Chegou ao fim da peça'); return; }
+    const id = novoId();
+    ed.atualizar((x) => comZonas(x, (zs) => [...zs, carimbo(selPd, id, ancora)]));
+    setSelId(id);
+  }
+
   function preencher() {
     if (!op) return;
     // Pula a barra (primeiro trecho em sanfona), se houver.
@@ -285,6 +303,7 @@ function PadronagemNaPeca({ modelo: m, peca, ed, avisar }: { modelo: ModeloRecei
               <button type="button" className="botao botao--pequeno" aria-label="Mover para cima" onClick={() => moverSel(0, 1)}>↑</button>
               <button type="button" className="botao botao--pequeno" aria-label="Mover para baixo" onClick={() => moverSel(0, -1)}>↓</button>
               <button type="button" className="botao botao--pequeno" aria-label="Mover para a direita" onClick={() => moverSel(1, 0)}>→</button>
+              <button type="button" className="botao botao--pequeno" onClick={proximoQuadrado}>+ Próximo quadrado</button>
               <button type="button" className="botao botao--pequeno botao--perigo" aria-label="Tirar este desenho" onClick={() => {
                 ed.atualizar((x) => comZonas(x, (zs) => zs.filter((z) => z.id !== sel!.id))); setSelId(undefined);
               }}>✕</button>
