@@ -140,12 +140,26 @@ export function Grade(props: {
         ctx.fillText(dim ? '▼' : '▲', MARGEM_ESQ + c.colunas * T + 9, y + T / 2);
       }
     }
+    // Em redondo, a volta é tricotada da direita para a esquerda: o ponto 1 fica na ponta direita
+    // da frente, e as costas continuam (93, 94…) da ponta direita delas. Os números seguem a montagem.
+    const pm = c.partesMontagem;
+    const numeroDaCol = (col: number): number | undefined => {
+      if (!pm) return col + 1;
+      const [f, b] = pm;
+      if (col < (c.colunasFrente ?? 0)) { const n = f.esq + f.n - col; return n >= 1 ? n : undefined; }
+      const n = f.n + (b.esq + b.n - col);
+      return n > f.n ? n : undefined;
+    };
     // Guias a cada 10 pontos e 10 carreiras, para contar onde está cada coisa.
     ctx.strokeStyle = k.suave;
     ctx.globalAlpha = 0.55;
     ctx.lineWidth = T >= 6 ? 1.5 : 1;
     ctx.beginPath();
-    for (let col = 10; col < c.colunas; col += 10) {
+    for (let col = pm ? 0 : 1; col < c.colunas; col++) {
+      // Linha entre o ponto 10 e o 11 (em redondo, o 11 fica à esquerda do 10).
+      const nAqui = numeroDaCol(col);
+      const guia = pm ? nAqui !== undefined && nAqui % 10 === 0 && numeroDaCol(col - 1) === nAqui + 1 : col % 10 === 0;
+      if (!guia) continue;
       const x = Math.round(MARGEM_ESQ + col * T) + 0.5;
       ctx.moveTo(x, TOPO); ctx.lineTo(x, TOPO + N * T);
     }
@@ -168,7 +182,8 @@ export function Grade(props: {
     ctx.fillStyle = k.suave;
     const passoCol = T >= 14 ? 5 : T >= 2.5 ? 10 : 20;
     for (let col = 0; col < c.colunas; col++) {
-      if ((col + 1) % passoCol === 0 || col === 0) ctx.fillText(String(col + 1), MARGEM_ESQ + col * T + T / 2, TOPO + N * T + MARGEM_BAIXO / 2);
+      const nc = numeroDaCol(col);
+      if (nc !== undefined && (nc % passoCol === 0 || nc === 1 || (pm && nc === pm[0].n + 1))) ctx.fillText(String(nc), MARGEM_ESQ + col * T + T / 2, TOPO + N * T + MARGEM_BAIXO / 2);
     }
     if (props.cotas) desenharCotas(ctx, c, T, MARGEM_ESQ, TOPO, yDe, k, props.cotas === 'compacto');
     // eslint-disable-next-line react-hooks/exhaustive-deps

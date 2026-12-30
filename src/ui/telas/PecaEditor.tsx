@@ -442,7 +442,8 @@ export function PecaEditor({ modelo: m, pecaId, ed, avisar }: { modelo: ModeloRe
             </div>
           </div>
           {c.linhas.length > 0
-            ? <><Grade modelo={m} c={c} tamanho={T} selecao={sel} onSelecao={setSel} selecionar={false} cotas={compacto ? 'compacto' : true} /><LegendaGrade modelo={m} c={c} /></>
+            ? <><Grade modelo={m} c={c} tamanho={T} selecao={sel} onSelecao={setSel} selecionar={false} cotas={compacto ? 'compacto' : true} /><LegendaGrade modelo={m} c={c} />
+              {peca.emRedondo && <p className="campo__dica">A volta é tricotada da direita para a esquerda: o ponto 1 fica na ponta direita da frente, e as costas continuam da ponta direita delas. Os números embaixo da grade são os pontos da volta.</p>}</>
             : <p className="descricao">A grade aparece aqui quando você adicionar a primeira carreira.</p>}
         </section>
         {c.linhas.length > 0 && (
