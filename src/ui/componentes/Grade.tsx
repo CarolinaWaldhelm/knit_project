@@ -85,14 +85,20 @@ export function Grade(props: {
     ctx.textBaseline = 'middle';
     const fonteCel = `${Math.max(7, Math.floor(T * 0.7))}px system-ui, sans-serif`;
     let blocoAnterior = '';
-    for (const l of c.linhas) {
+    c.linhas.forEach((l, li) => {
       const y = yDe(l.n);
+      // Pontos desta carreira que a próxima tricota juntos (diminuição).
+      const juntos = new Set(c.linhas[li + 1]?.juntos ?? []);
       colunasDaLinha(l).forEach((col, ic) => {
         const p = celula(c, l, col)!;
         const x = MARGEM_ESQ + col * T;
         const info = infoPonto(m, p);
         ctx.fillStyle = info.cor ?? (p === 'trico' ? k.fundo : k.cartao);
         ctx.fillRect(x, y, T, T);
+        if (juntos.has(ic)) {
+          ctx.fillStyle = k.erro; ctx.globalAlpha = 0.35; ctx.fillRect(x, y, T, T); ctx.globalAlpha = 1;
+          if (T >= 5) { ctx.strokeStyle = k.erro; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.75, y + 0.75, T - 1.5, T - 1.5); }
+        }
         const marca = l.marcas?.[ic];
         if (marca === 'dim') {
           // Diminuição: traço na direção em que inclina (⟋ 2 juntos, ⟍ 2 juntos torcido), como nos livros.
@@ -151,7 +157,7 @@ export function Grade(props: {
         ctx.fillStyle = dim ? k.erro : k.info;
         ctx.fillText(dim ? '▼' : '▲', MARGEM_ESQ + c.colunas * T + 9, y + T / 2);
       }
-    }
+    });
     // Em redondo, a volta é tricotada da direita para a esquerda: o ponto 1 fica na ponta direita
     // da frente, e as costas continuam (93, 94…) da ponta direita delas. Os números seguem a montagem.
     const pm = c.partesMontagem;

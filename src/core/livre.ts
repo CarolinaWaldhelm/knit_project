@@ -93,6 +93,8 @@ export interface LinhaCompilada {
   frente?: number;
   /** Diminuições: para onde inclina cada uma (mesmo índice de `marcas`). e = esquerda (2 juntos torcido), d = direita (2 juntos). */
   inclina?: Record<number, 'e' | 'd'>;
+  /** Diminuições: os pontos da carreira anterior (índices dela, como em `marcas`) que são tricotados juntos. */
+  juntos?: number[];
 }
 
 /** Nome de uma diminuição, pelo lado em que inclina e pelo lado da carreira. */
@@ -510,6 +512,18 @@ export function compilarPeca(m: ModeloReceita, p: Peca): PecaCompilada {
       esq += r.deslocEsq;
       pts = r.depois;
       let marcas: Record<number, 'dim' | 'aum'> | undefined = Object.keys(r.marcas).length ? r.marcas : undefined;
+      // Os dois pontos de cada diminuição, na carreira de baixo (na agulha), para a grade mostrar.
+      let juntos: number[] | undefined;
+      const anterior = linhas[linhas.length - 1];
+      if (dOk.length && anterior && anterior.depois === antes) {
+        const br0 = antes - fr;
+        const idx = (q: number) => {
+          if (plano) return lado === 'direito' ? antes - q : q - 1;
+          const u = antes - q; // ordem da grade [costas | frente], girada para [frente | costas]
+          return u >= br0 ? u - br0 : u + fr;
+        };
+        juntos = dOk.flatMap((q) => [idx(q), idx(q + 1)]);
+      }
       let partes: Parte[] | undefined;
       let frente: number | undefined;
       if (!plano) {
@@ -551,7 +565,7 @@ export function compilarPeca(m: ModeloReceita, p: Peca): PecaCompilada {
           (inclina ??= {})[i] = lado;
         }
       }
-      linhas.push({ n, lado, antes, depois: pts, esq, ponto: gr.ponto, blocoId: gr.id, eventos, marcas, partes, frente, inclina });
+      linhas.push({ n, lado, antes, depois: pts, esq, ponto: gr.ponto, blocoId: gr.id, eventos, marcas, partes, frente, inclina, juntos });
     }
     compilados.push({ grupoId: gr.id, de, ate: linhas.length, pontosInicio: alvo, pontosFim: pts,
       alturaAcumCm: g ? linhas.length / g.carrPorCm : undefined });

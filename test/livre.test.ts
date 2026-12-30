@@ -345,3 +345,22 @@ test('diminuições inclinam acompanhando a borda (ou todas para um lado)', asyn
   assert.deepEqual(Object.values(r.linhas[0].inclina!), ['e', 'e']);
   assert.match(instrucaoCarreira(m, r, r.linhas[0]), /frente \(91 pts\): 1 m, 2 juntos torcido, 89 m · costas \(91 pts\): 1 m, 2 juntos torcido, 89 m/);
 });
+
+test('diminuição: os dois pontos unidos ficam na carreira de baixo', async () => {
+  const { compilarPeca } = await import('../src/core/livre.ts');
+  const m = casaco();
+  const plano = compilarPeca(m, { ...m.pecas![0], emRedondo: false, zonas: [], carreiras: [
+    { id: 'a', pontos: 20, ponto: 'meia', vezes: 2 },
+    { id: 'b', pontos: 20, ponto: 'meia', vezes: 2, diminuir: [2] },
+  ] });
+  // carreira 3 (direito, 20 pts): pontos 2 e 3 contados da direita → colunas 18 e 17
+  assert.deepEqual(plano.linhas[2].juntos, [18, 17]);
+  // carreira 4 (avesso, 19 pts): pontos 2 e 3 contados da esquerda → 1 e 2
+  assert.deepEqual(plano.linhas[3].juntos, [1, 2]);
+  const r = compilarPeca(m, { ...m.pecas![0], emRedondo: true, zonas: [], carreiras: [
+    { id: 'a', pontos: 184, ponto: 'meia', vezes: 1 },
+    { id: 'b', pontos: 184, ponto: 'meia', vezes: 1, diminuir: [2, 94] },
+  ] });
+  // frente = índices 0–91 (ponto 1 = 91), costas 92–183 (ponto 93 = 183)
+  assert.deepEqual(r.linhas[1].juntos, [90, 89, 182, 181]);
+});
