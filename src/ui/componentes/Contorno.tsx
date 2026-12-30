@@ -51,13 +51,26 @@ export function margensCotas(md?: MedidasContorno): { esq: number; dir: number }
 }
 
 /** Um rótulo e os lugares onde ele pode ficar, em ordem de preferência. */
-interface Lugar { x: number; y: number; ancora?: 'middle' | 'start' | 'end'; base?: 'auto' | 'hanging' | 'middle'; rot?: number; texto: string }
-interface Rotulo { lugares: Lugar[]; classe?: string; forte?: string }
+interface Lugar { x: number; y: number; ancora?: 'middle' | 'start' | 'end'; base?: 'auto' | 'hanging' | 'middle'; rot?: number; texto: string; /** Tamanho da letra (px), padrão 11. */ tam?: number }
+interface Rotulo {
+  lugares: Lugar[]; classe?: string; forte?: string;
+  /** Se nenhum lugar servir: estes rótulos no lugar dele (ex.: cm e pts separados). */
+  senao?: Rotulo[];
+  /** Se nenhum lugar servir: fica no último mesmo assim (no lugar certo, letra pequena). */
+  forcar?: boolean;
+}
 
-/** Caixa aproximada do texto (11px), já girada, para ver se encosta em outro. */
+/** Os mesmos lugares em letras cada vez menores: antes diminuir que sair do lugar. */
+const TAMANHOS = [11, 9.5, 8, 7];
+function emTamanhos(f: (tam: number) => Lugar[], tams = TAMANHOS): Lugar[] {
+  return tams.flatMap((tam) => f(tam).map((l) => ({ ...l, tam })));
+}
+
+/** Caixa aproximada do texto, já girada, para ver se encosta em outro. */
 function caixa(l: Lugar, forte = '') {
-  const w = (l.texto.length + forte.length) * 6.1 + 2;
-  const h = 12;
+  const t = l.tam ?? 11;
+  const w = (l.texto.length + forte.length) * t * 0.555 + 2;
+  const h = t * 1.1;
   const x0 = l.ancora === 'start' ? 0 : l.ancora === 'end' ? -w : -w / 2;
   const y0 = l.base === 'hanging' ? 0 : l.base === 'middle' ? -h / 2 : -h + 2;
   const r = ((l.rot ?? 0) * Math.PI) / 180; const c = Math.cos(r); const s = Math.sin(r);
@@ -84,14 +97,20 @@ function posicionar(rs: Rotulo[], linhas: Segmento[]) {
   });
   const bate = (a: ReturnType<typeof caixa>) => corta(a) || ocupadas.some((b) => a.x1 < b.x2 - 1 && a.x2 > b.x1 + 1 && a.y1 < b.y2 - 1 && a.y2 > b.y1 + 1);
   const out: { l: Lugar; r: Rotulo }[] = [];
-  for (const r of rs) {
+  const por = (r: Rotulo) => {
     for (const l of r.lugares) {
       const cx = caixa(l, r.forte ? r.forte + ' ' : '');
       if (bate(cx)) continue;
       ocupadas.push(cx); out.push({ l, r });
-      break;
+      return;
     }
-  }
+    if (r.senao) { r.senao.forEach(por); return; }
+    if (r.forcar && r.lugares.length) {
+      const l = r.lugares[r.lugares.length - 1];
+      ocupadas.push(caixa(l)); out.push({ l, r });
+    }
+  };
+  rs.forEach(por);
   return out;
 }
 
@@ -120,7 +139,10 @@ function Cotas({ md, H, sx, sy, larguraTotal, pts1cm, fixos = [] }: {
       const d = lado === 'esq' ? -1 : 1;
       const base = lado === 'esq' ? 'auto' : 'hanging';
       const texto = `${fmt(y - a)} cm`;
-      alturas.push({ classe: 'contorno__alt', lugares: [6, 20, 34].map((o) => ({ x: x + d * o, y: ty, rot: -90, base, texto } as Lugar)) });
+      alturas.push({ classe: 'contorno__alt', lugares: [
+        ...emTamanhos(() => [{ x: x + d * 6, y: ty, rot: -90, base, texto }]),
+        ...[20, 34].map((o) => ({ x: x + d * o, y: ty, rot: -90, base, texto, tam: 9 } as Lugar)),
+      ] });
     });
     return (
       <g className="contorno__cadeia">
@@ -141,7 +163,10 @@ function Cotas({ md, H, sx, sy, larguraTotal, pts1cm, fixos = [] }: {
     if (Math.abs(n.largura - ultima) > 0.5 && Math.abs(sy(n.y) - sy(H)) > 16 && Math.abs(sy(n.y) - sy(0)) > 16) {
       internos.push(n);
       const tx = (sx(n.xe) + sx(n.xd)) / 2; const texto = `${fmt(n.largura)} cm`;
-      larguras.push({ classe: 'contorno__larg', lugares: [{ x: tx, y: sy(n.y) - 4, texto }, { x: tx, y: sy(n.y) + 4, base: 'hanging', texto }, { x: tx, y: sy(n.y) - 16, texto }, { x: tx, y: sy(n.y) + 16, base: 'hanging', texto }] });
+      larguras.push({ classe: 'contorno__larg', lugares: [
+        ...emTamanhos(() => [{ x: tx, y: sy(n.y) - 3, texto }, { x: tx, y: sy(n.y) + 3, base: 'hanging', texto }]),
+        { x: tx, y: sy(n.y) - 14, texto, tam: 9 }, { x: tx, y: sy(n.y) + 14, base: 'hanging', texto, tam: 9 },
+      ] });
     }
     ultima = n.largura;
   }
@@ -179,7 +204,10 @@ function Cotas({ md, H, sx, sy, larguraTotal, pts1cm, fixos = [] }: {
       const tc = `${fmt(comp)} cm`;
       // Peça simétrica: as medidas das diagonais só do lado esquerdo (o direito é igual).
       const rotular = !(md.simetrica && lado === 'dir');
-      if (rotular) diags.push({ classe: 'contorno__dg', lugares: [10, 16, 22, -10, -16, -22].map((o) => ({ x: mx + nx * o, y: my + ny * o, rot: ang, base: 'middle', texto: tc } as Lugar)) });
+      if (rotular) diags.push({ classe: 'contorno__dg', lugares: [
+        ...emTamanhos((t) => [t * 0.75 + 3, -(t * 0.75 + 3)].map((o) => ({ x: mx + nx * o, y: my + ny * o, rot: ang, base: 'middle', texto: tc } as Lugar))),
+        ...[16, -16].map((o) => ({ x: mx + nx * o, y: my + ny * o, rot: ang, base: 'middle', texto: tc, tam: 8 } as Lugar)),
+      ] });
       const chave = `${lado}:${n.x.toFixed(2)}:${n.y.toFixed(2)}:${w.x.toFixed(2)}`;
       const repetida = feitos.has(chave);
       feitos.add(chave);
@@ -190,14 +218,16 @@ function Cotas({ md, H, sx, sy, larguraTotal, pts1cm, fixos = [] }: {
         const tx = (sx(n.x) + sx(w.x)) / 2;
         // Encostado na linha, do lado de fora da diagonal; senão do outro lado; por último, só os cm.
         const f = estreitaEmCima ? -1 : 1;
-        const bF = estreitaEmCima ? 'auto' : 'hanging'; const bD = estreitaEmCima ? 'hanging' : 'auto';
-        // Encostado na linha (fora, dentro), senão ao lado da ponta, dentro da peça; por último, só os cm.
-        const lado1 = lado === 'esq' ? 'start' : 'end'; const xp = sx(n.x) + (lado === 'esq' ? 4 : -4);
-        const op = (t: string): Lugar[] => [
-          { x: tx, y: yN + 4 * f, base: bF, texto: t }, { x: tx, y: yN - 4 * f, base: bD, texto: t },
-          { x: xp, y: yN - 3, ancora: lado1, texto: t }, { x: xp, y: yN + 3, ancora: lado1, base: 'hanging', texto: t },
-        ];
-        recuos.push({ classe: 'contorno__dg', lugares: [...op(cm + pt), ...op(cm)] });
+        const bF: Lugar['base'] = estreitaEmCima ? 'auto' : 'hanging'; const bD: Lugar['base'] = estreitaEmCima ? 'hanging' : 'auto';
+        // Sempre na linha da cota: inteiro (fora, dentro) e, se não couber, cm de um lado e pts do outro,
+        // com a letra diminuindo até caber.
+        const op = (t: string) => (tam: number): Lugar[] => [
+          { x: tx, y: yN + 3 * f, base: bF, texto: t }, { x: tx, y: yN - 3 * f, base: bD, texto: t },
+        ].map((l) => ({ ...l, tam }));
+        recuos.push({ classe: 'contorno__dg', lugares: pt ? emTamanhos(op(cm + pt), [11, 9.5, 8]) : [], senao: [
+          { classe: 'contorno__dg', forcar: true, lugares: emTamanhos(() => [{ x: tx, y: yN + 3 * f, base: bF, texto: cm }], [...TAMANHOS, 6]) },
+          ...(pt ? [{ classe: 'contorno__dg', forcar: true, lugares: emTamanhos(() => [{ x: tx, y: yN - 3 * f, base: bD, texto: pt.replace(' · ', '') }], [...TAMANHOS, 6]) } as Rotulo] : []),
+        ] });
       }
       return (
         <g key={`${lado}${i}`} className="contorno__recuo">
@@ -231,7 +261,7 @@ function Cotas({ md, H, sx, sy, larguraTotal, pts1cm, fixos = [] }: {
       {dDir}
       {postos.map(({ l, r }, i) => (
         <text key={i} className={r.classe} x={l.x} y={l.y} textAnchor={l.ancora ?? 'middle'} dominantBaseline={l.base ?? 'auto'}
-          transform={l.rot ? `rotate(${l.rot} ${l.x} ${l.y})` : undefined}>
+          transform={l.rot ? `rotate(${l.rot} ${l.x} ${l.y})` : undefined} style={l.tam && l.tam !== 11 ? { fontSize: l.tam } : undefined}>
           {r.forte && <tspan className="contorno__forte">{r.forte} </tspan>}{l.texto}
         </text>
       ))}
