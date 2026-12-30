@@ -87,20 +87,16 @@ export function Grade(props: {
     let blocoAnterior = '';
     c.linhas.forEach((l, li) => {
       const y = yDe(l.n);
-      // Pontos desta carreira que a próxima tricota juntos (diminuição).
-      const juntos = new Set(c.linhas[li + 1]?.juntos ?? []);
       colunasDaLinha(l).forEach((col, ic) => {
         const p = celula(c, l, col)!;
         const x = MARGEM_ESQ + col * T;
         const info = infoPonto(m, p);
         ctx.fillStyle = info.cor ?? (p === 'trico' ? k.fundo : k.cartao);
         ctx.fillRect(x, y, T, T);
-        if (juntos.has(ic)) {
-          ctx.fillStyle = k.erro; ctx.globalAlpha = 0.35; ctx.fillRect(x, y, T, T); ctx.globalAlpha = 1;
-          if (T >= 5) { ctx.strokeStyle = k.erro; ctx.lineWidth = 1.5; ctx.strokeRect(x + 0.75, y + 0.75, T - 1.5, T - 1.5); }
-        }
         const marca = l.marcas?.[ic];
-        if (marca === 'dim') {
+        if (marca === 'dim' && l.juntos) {
+          // A diminuição é desenhada nos dois pontos da carreira de baixo (abaixo).
+        } else if (marca === 'dim') {
           // Diminuição: traço na direção em que inclina (⟋ 2 juntos, ⟍ 2 juntos torcido), como nos livros.
           const e = l.inclina?.[ic] === 'e';
           if (T < 5) { ctx.fillStyle = k.erro; ctx.fillRect(x, y, T, T); }
@@ -123,6 +119,25 @@ export function Grade(props: {
           ctx.fillText(info.simbolo, x + T / 2, y + T / 2 + 0.5);
         }
       });
+      // Diminuições da próxima carreira: um traço inclinado em cima dos dois pontos que vão ser unidos.
+      const prox = c.linhas[li + 1];
+      if (prox?.juntos) {
+        const cols = colunasDaLinha(l);
+        ctx.strokeStyle = k.erro; ctx.lineCap = 'round';
+        ctx.lineWidth = Math.max(1.5, T * 0.16);
+        for (const j of prox.juntos) {
+          const ca = cols[j.a]; const cb = cols[j.b];
+          if (ca === undefined || cb === undefined) continue;
+          const x0 = MARGEM_ESQ + Math.min(ca, cb) * T; const x1 = MARGEM_ESQ + (Math.max(ca, cb) + 1) * T;
+          if (T < 5) { ctx.fillStyle = k.erro; ctx.fillRect(x0, y, x1 - x0, T); continue; }
+          const mg = Math.max(1.5, T * 0.18);
+          ctx.beginPath();
+          if (j.inclina === 'e') { ctx.moveTo(x0 + mg, y + mg); ctx.lineTo(x1 - mg, y + T - mg); }
+          else { ctx.moveTo(x0 + mg, y + T - mg); ctx.lineTo(x1 - mg, y + mg); }
+          ctx.stroke();
+        }
+        ctx.lineCap = 'butt';
+      }
       if (T >= 5) {
         ctx.strokeStyle = k.borda;
         ctx.lineWidth = 1;

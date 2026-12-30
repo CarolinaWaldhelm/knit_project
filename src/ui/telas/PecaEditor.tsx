@@ -40,7 +40,7 @@ function CabecalhoCarreiras() {
   return (
     <div className="tc__linha tc__cabecalho" aria-hidden="true">
       <span>Carreiras</span><span>Ponto</span><span>Largura (pts)</span>
-      <span>Diminuir nos pontos</span><span>Aumentar depois dos pontos</span><span>Termina com</span><span>Altura</span><span />
+      <span>Diminuição</span><span>Aumento</span><span>Termina com</span><span>Altura</span><span />
     </div>
   );
 }
@@ -57,7 +57,6 @@ function GrupoEditor({ g, gc, fimAnterior, c, opcoes, ladoUnico, onChange, onMov
   const titulo = !gc ? 'Carreira' : gc.de === gc.ate ? `Carreira ${gc.de}` : `Carreiras ${gc.de}–${gc.ate}`;
   const difere = fimAnterior !== undefined && fimAnterior !== g.pontos;
   const redondo = c.peca.emRedondo;
-  const fr = pontosDaFrente(g.pontos);
   const ultima = gc ? c.linhas[gc.ate - 1] : undefined;
   return (
     <li className={`tc__grupo${difere ? ' tc__grupo--difere' : ''}`}>
@@ -79,17 +78,16 @@ function GrupoEditor({ g, gc, fimAnterior, c, opcoes, ladoUnico, onChange, onMov
         </span>
         <span className="tc__cel" data-rot="Largura (pts)">
           <CampoNumero rotulo={`Largura em pontos, ${titulo}`} ocultarRotulo inteiro min={1} valor={g.pontos} onChange={(v) => v && onChange({ ...g, pontos: v })} />
-          {redondo && g.pontos > 1 && <small className="tc__metades">frente 1–{fr}<br />costas {fr + 1}–{g.pontos}</small>}
         </span>
         <span className="tc__cel" data-rot="Diminuir">
           <CampoPosicoes rotulo={`Diminuir nos pontos, ${titulo}`} valor={g.diminuir} onChange={(diminuir) => onChange({ ...g, diminuir })} />
           {!!g.diminuir?.length && (
-            <select className="tc__inclina" aria-label={`Inclinação das diminuições, ${titulo}`} value={g.inclinacao ?? 'auto'}
-              onChange={(e) => onChange({ ...g, inclinacao: e.target.value === 'auto' ? undefined : e.target.value as 'esquerda' | 'direita' })}>
-              <option value="auto">automática</option>
-              <option value="esquerda">⟍ esquerda</option>
-              <option value="direita">⟋ direita</option>
-            </select>
+            <span className="tc__inclina" role="group" aria-label={`Inclinação das diminuições, ${titulo}`}>
+              {([['auto', '⟋⟍', 'Automática: acompanha a borda'], ['esquerda', '⟍', 'Todas para a esquerda (2 juntos torcido)'], ['direita', '⟋', 'Todas para a direita (2 juntos)']] as const).map(([v, t, d]) => (
+                <button key={v} type="button" title={d} aria-label={d} aria-pressed={(g.inclinacao ?? 'auto') === v}
+                  onClick={() => onChange({ ...g, inclinacao: v === 'auto' ? undefined : v })}>{t}</button>
+              ))}
+            </span>
           )}
         </span>
         <span className="tc__cel" data-rot="Aumentar">

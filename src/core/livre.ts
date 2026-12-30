@@ -93,8 +93,8 @@ export interface LinhaCompilada {
   frente?: number;
   /** Diminuições: para onde inclina cada uma (mesmo índice de `marcas`). e = esquerda (2 juntos torcido), d = direita (2 juntos). */
   inclina?: Record<number, 'e' | 'd'>;
-  /** Diminuições: os pontos da carreira anterior (índices dela, como em `marcas`) que são tricotados juntos. */
-  juntos?: number[];
+  /** Diminuições: os dois pontos da carreira anterior (índices dela, como em `marcas`) tricotados juntos, e o lado em que inclinam. */
+  juntos?: { a: number; b: number; inclina: 'e' | 'd' }[];
 }
 
 /** Nome de uma diminuição, pelo lado em que inclina e pelo lado da carreira. */
@@ -513,7 +513,7 @@ export function compilarPeca(m: ModeloReceita, p: Peca): PecaCompilada {
       pts = r.depois;
       let marcas: Record<number, 'dim' | 'aum'> | undefined = Object.keys(r.marcas).length ? r.marcas : undefined;
       // Os dois pontos de cada diminuição, na carreira de baixo (na agulha), para a grade mostrar.
-      let juntos: number[] | undefined;
+      let juntos: { a: number; b: number; inclina: 'e' | 'd' }[] | undefined;
       const anterior = linhas[linhas.length - 1];
       if (dOk.length && anterior && anterior.depois === antes) {
         const br0 = antes - fr;
@@ -522,7 +522,13 @@ export function compilarPeca(m: ModeloReceita, p: Peca): PecaCompilada {
           const u = antes - q; // ordem da grade [costas | frente], girada para [frente | costas]
           return u >= br0 ? u - br0 : u + fr;
         };
-        juntos = dOk.flatMap((q) => [idx(q), idx(q + 1)]);
+        juntos = dOk.map((q) => {
+          const a = idx(q); const b = idx(q + 1);
+          const i = Math.min(a, b);
+          const [ini, tam] = plano ? [0, antes] : i < fr ? [0, fr] : [fr, br0];
+          const inclina = gr.inclinacao === 'esquerda' ? 'e' as const : gr.inclinacao === 'direita' ? 'd' as const : i - ini < tam / 2 ? 'd' as const : 'e' as const;
+          return { a, b, inclina };
+        });
       }
       let partes: Parte[] | undefined;
       let frente: number | undefined;

@@ -354,13 +354,13 @@ test('diminuição: os dois pontos unidos ficam na carreira de baixo', async () 
     { id: 'b', pontos: 20, ponto: 'meia', vezes: 2, diminuir: [2] },
   ] });
   // carreira 3 (direito, 20 pts): pontos 2 e 3 contados da direita → colunas 18 e 17
-  assert.deepEqual(plano.linhas[2].juntos, [18, 17]);
+  assert.deepEqual(plano.linhas[2].juntos, [{ a: 18, b: 17, inclina: 'e' }]);
   // carreira 4 (avesso, 19 pts): pontos 2 e 3 contados da esquerda → 1 e 2
-  assert.deepEqual(plano.linhas[3].juntos, [1, 2]);
+  assert.deepEqual(plano.linhas[3].juntos, [{ a: 1, b: 2, inclina: 'd' }]);
   const r = compilarPeca(m, { ...m.pecas![0], emRedondo: true, zonas: [], carreiras: [
     { id: 'a', pontos: 184, ponto: 'meia', vezes: 1 },
     { id: 'b', pontos: 184, ponto: 'meia', vezes: 1, diminuir: [2, 94] },
   ] });
   // frente = índices 0–91 (ponto 1 = 91), costas 92–183 (ponto 93 = 183)
-  assert.deepEqual(r.linhas[1].juntos, [90, 89, 182, 181]);
+  assert.deepEqual(r.linhas[1].juntos, [{ a: 90, b: 89, inclina: 'e' }, { a: 182, b: 181, inclina: 'e' }]);
 });
