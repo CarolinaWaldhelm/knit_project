@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { fmt } from '../../core/calculos.ts';
 import {
-  compilarPeca, distribuirPosicoes, fatorDeitada, pontosDaFrente, infoPonto, lerPosicoes, montagemDaMetade, nomeZona, PONTOS_LIVRE, pontoBase, repeticoesNaArea, zonaAtual,
+  barraSanfona, compilarPeca, distribuirPosicoes, fatorDeitada, pontosDaFrente, infoPonto, lerPosicoes, montagemDaMetade, nomeZona, PONTOS_LIVRE, pontoBase, repeticoesNaArea, zonaAtual,
   type GrupoCompilado, type LinhaCompilada, type PecaCompilada,
 } from '../../core/livre.ts';
 import type { Fantasia, GrupoCarreiras, ModeloReceita, Peca, PontoLivre, VistaPeca, ZonaPonto } from '../../core/modelo.ts';
@@ -45,6 +45,8 @@ function CabecalhoCarreiras() {
   );
 }
 
+const OUTRA_BARRA = '__outra_barra';
+
 function GrupoEditor({ g, gc, fimAnterior, c, opcoes, ladoUnico, onChange, onMover, onDuplicar, onRemover, onVer, podeSubir, podeDescer }: {
   g: GrupoCarreiras; gc?: GrupoCompilado; fimAnterior?: number; c: PecaCompilada; opcoes: { id: string; nome: string }[];
   ladoUnico?: string;
@@ -71,9 +73,18 @@ function GrupoEditor({ g, gc, fimAnterior, c, opcoes, ladoUnico, onChange, onMov
           {fimAnterior === undefined ? <small>montagem</small> : ladoUnico ? <small>{ladoUnico}</small> : null}
         </span>
         <span className="tc__cel tc__ponto" data-rot="Ponto">
-          <select className="campo__select" aria-label={`Ponto, ${titulo}`} value={g.ponto} onChange={(e) => onChange({ ...g, ponto: e.target.value })}>
+          <select className="campo__select" aria-label={`Ponto, ${titulo}`} value={g.ponto} onChange={(e) => {
+            const v = e.target.value;
+            if (v !== OUTRA_BARRA) { onChange({ ...g, ponto: v }); return; }
+            // Barra com outra medida: ex. 6x6 ou 3x2 (meia x tricô).
+            const r = window.prompt('Barra sanfona: quantos pontos em meia e quantos em tricô?\nEx.: 6x6 ou 3x2', '6x6');
+            const x = r && /^\s*(\d{1,2})\s*[x×*]\s*(\d{1,2})\s*$/i.exec(r);
+            if (x && barraSanfona(`sanfona_${Number(x[1])}x${Number(x[2])}`)) onChange({ ...g, ponto: `sanfona_${Number(x[1])}x${Number(x[2])}` });
+            else if (r) window.alert('Não entendi. Escreva assim: 6x6 (meia x tricô).');
+          }}>
             {opcoes.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
-            {!opcoes.some((o) => o.id === g.ponto) && <option value={g.ponto}>{g.ponto}</option>}
+            {!opcoes.some((o) => o.id === g.ponto) && <option value={g.ponto}>{infoPonto({ tecnica: 'trico', fantasias: [] }, g.ponto).nome}</option>}
+            {opcoes.some((o) => o.id === 'sanfona_1x1') && <option value={OUTRA_BARRA}>Outra barra…</option>}
           </select>
         </span>
         <span className="tc__cel" data-rot="Largura (pts)">

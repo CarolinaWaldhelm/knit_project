@@ -34,6 +34,9 @@ export const PONTOS_LIVRE: Record<Tecnica, PontoCatalogo[]> = {
     { id: 'liga', nome: 'Liga (tudo em meia)', abrev: 'm', simbolo: '', zona: false },
     { id: 'sanfona_1x1', nome: 'Barra sanfona 1x1', abrev: '', simbolo: '', zona: false },
     { id: 'sanfona_2x2', nome: 'Barra sanfona 2x2', abrev: '', simbolo: '', zona: false },
+    { id: 'sanfona_3x3', nome: 'Barra sanfona 3x3', abrev: '', simbolo: '', zona: false },
+    { id: 'sanfona_4x4', nome: 'Barra sanfona 4x4', abrev: '', simbolo: '', zona: false },
+    { id: 'sanfona_5x5', nome: 'Barra sanfona 5x5', abrev: '', simbolo: '', zona: false },
   ],
   croche: [
     { id: 'pb', nome: 'Ponto baixo', abrev: 'pb', simbolo: '×', zona: true },
@@ -42,6 +45,20 @@ export const PONTOS_LIVRE: Record<Tecnica, PontoCatalogo[]> = {
     { id: 'pbx', nome: 'Ponto baixíssimo', abrev: 'pbx', simbolo: '•', zona: true },
   ],
 };
+
+/** Barra sanfona: quantos pontos em meia e quantos em tricô (id `sanfona_AxB`, ex.: sanfona_4x4, sanfona_3x2). */
+export function barraSanfona(id: PontoLivre): { meia: number; trico: number } | undefined {
+  const r = /^sanfona_(\d+)x(\d+)$/.exec(id);
+  if (!r) return undefined;
+  const meia = Number(r[1]); const trico = Number(r[2]);
+  return meia >= 1 && trico >= 1 && meia <= 20 && trico <= 20 ? { meia, trico } : undefined;
+}
+
+/** Múltiplo que deixa a barra simétrica: no plano começa e termina em meia (A + B, mais A). */
+function multiploSanfona(id: PontoLivre, plano: boolean): { de: number; mais: number; nome: string } | undefined {
+  const b = barraSanfona(id);
+  return b && { de: b.meia + b.trico, mais: plano ? b.meia : 0, nome: `${b.meia}x${b.trico}` };
+}
 
 export function pontoBase(tecnica: Tecnica): PontoLivre {
   return tecnica === 'trico' ? 'meia' : 'pb';
@@ -52,6 +69,8 @@ export function infoPonto(m: Pick<ModeloReceita, 'tecnica' | 'fantasias'>, id: P
   const f = m.fantasias?.find((x) => x.id === id);
   if (f) return { nome: f.nome, abrev: f.nome, simbolo: f.simbolo, cor: f.cor, fantasia: f };
   const c = [...PONTOS_LIVRE.trico, ...PONTOS_LIVRE.croche].find((x) => x.id === id);
+  const b = barraSanfona(id);
+  if (!c && b) return { nome: `Barra sanfona ${b.meia}x${b.trico}`, abrev: '', simbolo: '' };
   return c ?? { nome: id, abrev: id, simbolo: '?' };
 }
 
@@ -348,10 +367,10 @@ export function compilarBlocos(m: ModeloReceita, p: Peca): PecaCompilada {
     }
     const k = carreirasDe(b.alturaCm, g.carrPorCm, plano);
     if (b.tipo === 'trecho') {
-      const mult = b.ponto === 'sanfona_1x1' ? { de: 2, mais: plano ? 1 : 0 } : b.ponto === 'sanfona_2x2' ? { de: 4, mais: plano ? 2 : 0 } : undefined;
+      const mult = multiploSanfona(b.ponto, plano);
       if (mult && (pts - mult.mais) % mult.de !== 0) {
         const ideal = pts - ((pts - mult.mais) % mult.de + mult.de) % mult.de;
-        av('atencao', 'sanfona_multiplo', `A barra ${b.ponto === 'sanfona_1x1' ? '1x1' : '2x2'} fica simétrica com múltiplo de ${mult.de}${mult.mais ? ` + ${mult.mais}` : ''} pontos (ex.: ${ideal} ou ${ideal + mult.de}); agora são ${pts}.`);
+        av('atencao', 'sanfona_multiplo', `A barra ${mult.nome} fica simétrica com múltiplo de ${mult.de}${mult.mais ? ` + ${mult.mais}` : ''} pontos (ex.: ${ideal} ou ${ideal + mult.de}); agora são ${pts}.`);
       }
       for (let i = 0; i < k; i++) linha(b.id, b.ponto);
       blocos.push({ blocoId: b.id, tipo: b.tipo, de, ate: de + k - 1, pontosInicio: inicio, pontosFim: pts,
@@ -416,10 +435,10 @@ export function lerPosicoes(texto: string): number[] {
 }
 
 function avisoSanfona(ponto: PontoLivre, pts: number, plano: boolean): string | undefined {
-  const mult = ponto === 'sanfona_1x1' ? { de: 2, mais: plano ? 1 : 0 } : ponto === 'sanfona_2x2' ? { de: 4, mais: plano ? 2 : 0 } : undefined;
+  const mult = multiploSanfona(ponto, plano);
   if (!mult || (pts - mult.mais) % mult.de === 0) return undefined;
   const ideal = pts - ((pts - mult.mais) % mult.de + mult.de) % mult.de;
-  return `A barra ${ponto === 'sanfona_1x1' ? '1x1' : '2x2'} fica simétrica com múltiplo de ${mult.de}${mult.mais ? ` + ${mult.mais}` : ''} pontos (ex.: ${ideal} ou ${ideal + mult.de}); agora são ${pts}.`;
+  return `A barra ${mult.nome} fica simétrica com múltiplo de ${mult.de}${mult.mais ? ` + ${mult.mais}` : ''} pontos (ex.: ${ideal} ou ${ideal + mult.de}); agora são ${pts}.`;
 }
 
 /**
@@ -814,9 +833,9 @@ export function celula(c: PecaCompilada, l: LinhaCompilada, col: number): PontoL
     const v = pd && celulaPadrao(pd, zp, z, l.n, col, c.peca.direcao);
     if (v) return v;
   }
+  const barra = barraSanfona(l.ponto);
+  if (barra) return i % (barra.meia + barra.trico) < barra.meia ? 'meia' : 'trico';
   switch (l.ponto) {
-    case 'sanfona_1x1': return i % 2 === 0 ? 'meia' : 'trico';
-    case 'sanfona_2x2': return i % 4 < 2 ? 'meia' : 'trico';
     case 'liga': return l.n % 2 === 1 ? 'meia' : 'trico';
     default: return l.ponto;
   }

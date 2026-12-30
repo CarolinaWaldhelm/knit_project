@@ -364,3 +364,19 @@ test('diminuição: os dois pontos unidos ficam na carreira de baixo', async () 
   // frente = índices 0–91 (ponto 1 = 91), costas 92–183 (ponto 93 = 183)
   assert.deepEqual(r.linhas[1].juntos, [{ a: 90, b: 89, inclina: 'e' }, { a: 182, b: 181, inclina: 'e' }]);
 });
+
+test('barra sanfona de qualquer medida (4x4, 3x2)', async () => {
+  const { compilarPeca, celula, instrucaoCarreira, barraSanfona } = await import('../src/core/livre.ts');
+  assert.deepEqual(barraSanfona('sanfona_4x4'), { meia: 4, trico: 4 });
+  assert.equal(barraSanfona('meia'), undefined);
+  const m = casaco();
+  const c = compilarPeca(m, { ...m.pecas![0], emRedondo: false, zonas: [], carreiras: [{ id: 'a', pontos: 20, ponto: 'sanfona_4x4', vezes: 2 }] });
+  const l = c.linhas[0];
+  assert.equal(Array.from({ length: 20 }, (_, i) => celula(c, l, l.esq + i) === 'meia' ? 'm' : 't').join(''), 'mmmmttttmmmmttttmmmm');
+  assert.match(instrucaoCarreira(m, c, l), /^\*4 m, 4 tr\* 2x, 4 m\./);
+  // no avesso troca: o que é meia por fora é tricô
+  assert.match(instrucaoCarreira(m, c, c.linhas[1]), /^\*4 tr, 4 m\* 2x, 4 tr\./);
+  assert.ok(!c.avisos.some((a) => a.codigo === 'sanfona_multiplo'));
+  const c2 = compilarPeca(m, { ...m.pecas![0], emRedondo: false, zonas: [], carreiras: [{ id: 'a', pontos: 22, ponto: 'sanfona_3x2', vezes: 1 }] });
+  assert.match(c2.avisos.find((a) => a.codigo === 'sanfona_multiplo')!.mensagem, /barra 3x2 .* múltiplo de 5 \+ 3/);
+});
