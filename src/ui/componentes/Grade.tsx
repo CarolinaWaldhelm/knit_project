@@ -45,6 +45,8 @@ export function Grade(props: {
   /** Área contornada por cima da grade (ex.: o desenho selecionado). */
   contorno?: { de: number; ate: number; cde: number; cate: number };
   onPonteiro?: (fase: 'inicio' | 'meio' | 'fim', cel: { col: number; n: number }) => void;
+  /** Zoom com dois dedos (ou Ctrl + roda / pinça do trackpad): o novo tamanho do quadradinho. */
+  onTamanho?: (T: number) => void;
 }) {
   const { modelo: m, c, tamanho: T, selecao, destaque } = props;
   const base = useRef<HTMLCanvasElement>(null);
@@ -235,7 +237,80 @@ export function Grade(props: {
     const i = Math.floor((e.clientY - r.top - TOPO) / T);
     return { col: Math.floor((e.clientX - r.left - MARGEM_ESQ) / T), n: sobe ? N - i : i + 1 };
   };
-  const arrastar = props.onPonteiro;
+  const onTam = props.onTamanho;
+  // Toque com o dedo: o 'inicio' espera um instante, para um segundo dedo (zoom) não colar nada.
+  const dedos = useRef(new Set<number>());
+  const espera = useRef<{ t: ReturnType<typeof setTimeout>; cel: { col: number; n: number } } | undefined>(undefined);
+  const pinca = useRef(false);
+  const ponteiro = props.onPonteiro;
+  const arrastar = ponteiro && ((fase: 'inicio' | 'meio' | 'fim', cel: { col: number; n: number }) => {
+    if (pinca.current) return;
+    if (fase !== 'inicio' && espera.current) { clearTimeout(espera.current.t); const a = espera.current.cel; espera.current = undefined; ponteiro('inicio', a); }
+    ponteiro(fase, cel);
+  });
+  const comecar = (e: PointerEvent, a: { col: number; n: number }) => {
+    if (e.pointerType !== 'touch' || !onTam) { arrastar!('inicio', a); return; }
+    espera.current = { cel: a, t: setTimeout(() => { const w = espera.current; espera.current = undefined; if (w && !pinca.current) ponteiro!('inicio', w.cel); }, 90) };
+  };
+
+  // Zoom: dois dedos na grade (ou Ctrl + roda). O ponto entre os dedos fica parado na tela.
+  const zoom = useRef({ T, onTam, esq: MARGEM_ESQ, topo: TOPO });
+  zoom.current = { T, onTam, esq: MARGEM_ESQ, topo: TOPO };
+  const ancora = useRef<{ cx: number; cy: number; ox: number; oy: number; ate: number } | undefined>(undefined);
+  useEffect(() => {
+    const el = caixa.current;
+    if (!el || !onTam) return;
+    let ini: { d: number; T: number } | undefined;
+    const alvo = (x: number, y: number) => {
+      const r = el.getBoundingClientRect(); const z = zoom.current;
+      const ox = x - r.left; const oy = y - r.top;
+      return { ox, oy, cx: (el.scrollLeft + ox - z.esq) / z.T, cy: (el.scrollTop + oy - z.topo) / z.T, ate: Date.now() + 500 };
+    };
+    const aplicar = (novo: number) => {
+      const t = Math.round(Math.max(1, Math.min(40, novo)) * 10) / 10;
+      if (t !== zoom.current.T) zoom.current.onTam?.(t);
+    };
+    const dist = (e: TouchEvent) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    const meio = (e: TouchEvent) => [(e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2];
+    const inicio = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return;
+      ini = { d: dist(e), T: zoom.current.T };
+      const [x, y] = meio(e); ancora.current = alvo(x, y);
+    };
+    const mover = (e: TouchEvent) => {
+      if (e.touches.length !== 2 || !ini) return;
+      e.preventDefault();
+      const [x, y] = meio(e);
+      const a = ancora.current;
+      if (a) { const r = el.getBoundingClientRect(); a.ox = x - r.left; a.oy = y - r.top; a.ate = Date.now() + 500; }
+      aplicar(ini.T * (dist(e) / Math.max(1, ini.d)));
+    };
+    const fim = (e: TouchEvent) => { if (e.touches.length < 2) { ini = undefined; } };
+    const roda = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      ancora.current = alvo(e.clientX, e.clientY);
+      aplicar(zoom.current.T * Math.exp(-e.deltaY / 120));
+    };
+    const gesto = (e: Event) => e.preventDefault(); // Safari: não dar zoom na página inteira
+    el.addEventListener('touchstart', inicio, { passive: true });
+    el.addEventListener('touchmove', mover, { passive: false });
+    el.addEventListener('touchend', fim); el.addEventListener('touchcancel', fim);
+    el.addEventListener('wheel', roda, { passive: false });
+    el.addEventListener('gesturestart', gesto); el.addEventListener('gesturechange', gesto);
+    return () => {
+      el.removeEventListener('touchstart', inicio); el.removeEventListener('touchmove', mover);
+      el.removeEventListener('touchend', fim); el.removeEventListener('touchcancel', fim);
+      el.removeEventListener('wheel', roda);
+      el.removeEventListener('gesturestart', gesto); el.removeEventListener('gesturechange', gesto);
+    };
+  }, [!!onTam, N]);
+  useLayoutEffect(() => {
+    const a = ancora.current; const el = caixa.current;
+    if (!a || !el || Date.now() > a.ate) return;
+    el.scrollLeft = a.cx * T + MARGEM_ESQ - a.ox;
+    el.scrollTop = a.cy * T + TOPO - a.oy;
+  }, [T]);
 
   if (!N) return <p className="descricao">A grade aparece quando a peça tiver carreiras.</p>;
   return (
@@ -245,18 +320,34 @@ export function Grade(props: {
         <canvas
           ref={camada}
           className="grade__camada"
-          style={{ touchAction: interativo || arrastar ? 'none' : 'auto', cursor: arrastar ? 'grab' : interativo ? 'crosshair' : 'default' }}
+          style={{ touchAction: interativo || arrastar ? 'none' : onTam ? 'pan-x pan-y' : 'auto', cursor: arrastar ? 'grab' : interativo ? 'crosshair' : 'default' }}
           role="img"
           aria-label={`Grade da peça ${c.peca.nome}: ${N} carreiras e até ${c.colunas} pontos`}
           onPointerDown={arrastar ? (e) => {
+            dedos.current.add(e.pointerId);
+            if (dedos.current.size > 1) {
+              // Segundo dedo: é zoom. Larga o traço (o primeiro toque ainda não colou nada).
+              if (espera.current) { clearTimeout(espera.current.t); espera.current = undefined; }
+              else if (arrasto.current && !pinca.current) ponteiro!('fim', celulaDo(e));
+              pinca.current = true; arrasto.current = undefined;
+              return;
+            }
+            pinca.current = false;
             (e.target as HTMLElement).setPointerCapture(e.pointerId);
             const a = celulaDo(e);
             arrasto.current = `${a.col}:${a.n}`;
-            arrastar('inicio', a);
+            comecar(e, a);
           } : interativo ? (e) => {
             (e.target as HTMLElement).setPointerCapture(e.pointerId);
             inicio.current = ponto(e);
             props.onSelecao!(sel(inicio.current, inicio.current));
+          } : undefined}
+          onPointerCancel={arrastar ? (e) => {
+            dedos.current.delete(e.pointerId);
+            if (espera.current) { clearTimeout(espera.current.t); espera.current = undefined; }
+            if (arrasto.current && !pinca.current) ponteiro!('fim', celulaDo(e));
+            arrasto.current = undefined;
+            if (!dedos.current.size) pinca.current = false;
           } : undefined}
           onPointerMove={arrastar ? (e) => {
             if (!arrasto.current) return;
@@ -264,7 +355,11 @@ export function Grade(props: {
             const k = `${a.col}:${a.n}`;
             if (k !== arrasto.current) { arrasto.current = k; arrastar('meio', a); }
           } : interativo ? (e) => { if (inicio.current) props.onSelecao!(sel(inicio.current, ponto(e))); } : undefined}
-          onPointerUp={arrastar ? (e) => { arrasto.current = undefined; arrastar('fim', celulaDo(e)); } : interativo ? () => { inicio.current = undefined; } : undefined}
+          onPointerUp={arrastar ? (e) => {
+            dedos.current.delete(e.pointerId);
+            if (arrasto.current) { arrasto.current = undefined; arrastar('fim', celulaDo(e)); }
+            if (!dedos.current.size) pinca.current = false;
+          } : interativo ? () => { inicio.current = undefined; } : undefined}
         />
       </div>
     </div>

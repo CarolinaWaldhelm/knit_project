@@ -288,15 +288,15 @@ function PadronagemNaPeca({ modelo: m, peca, ed, avisar }: { modelo: ModeloRecei
               </div>
               <span className="linha-botoes">
                 <button type="button" className="botao botao--pequeno" aria-label="Diminuir" onClick={() => setTam(Math.max(1, T <= 4 ? T - 1 : T - 2))}>−</button>
-                <button type="button" className="botao botao--pequeno" aria-label="Aumentar" onClick={() => setTam(Math.min(36, T < 4 ? Math.floor(T) + 1 : T + 2))}>+</button>
+                <button type="button" className="botao botao--pequeno" aria-label="Aumentar" onClick={() => setTam(Math.min(40, T < 4 ? Math.floor(T) + 1 : T + 2))}>+</button>
                 <button type="button" className="botao botao--pequeno" onClick={ed.desfazer} disabled={!ed.podeDesfazer}>↶ Desfazer</button>
                 <button type="button" className="botao botao--pequeno" onClick={ed.refazer} disabled={!ed.podeRefazer}>↷ Refazer</button>
               </span>
             </div>
-            <p className="campo__dica">{DICA[ferramenta]}</p>
+            <p className="campo__dica">{DICA[ferramenta]} Com dois dedos, aproxime ou afaste a grade.</p>
           </>
         )}
-        <Grade modelo={m} c={comp} tamanho={T} contorno={ferramenta === 'colar' ? selArea : undefined} onPonteiro={opcoes.length && ferramenta !== 'rolar' ? toque : undefined} />
+        <Grade modelo={m} c={comp} tamanho={T} contorno={ferramenta === 'colar' ? selArea : undefined} onPonteiro={opcoes.length && ferramenta !== 'rolar' ? toque : undefined} onTamanho={setTam} />
         {selArea && ferramenta === 'colar' && (
           <div className="setas-padrao" role="group" aria-label="Mover o desenho selecionado">
             <span className="campo__dica">Desenho selecionado: coluna {sel!.padrao!.ancora!.col + 1}, carreira {sel!.padrao!.ancora!.n}</span>
