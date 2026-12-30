@@ -40,7 +40,7 @@ function CabecalhoCarreiras() {
   return (
     <div className="tc__linha tc__cabecalho" aria-hidden="true">
       <span>Carreiras</span><span>Ponto</span><span>Largura (pts)</span>
-      <span>Diminuir nos pontos</span><span>Aumentar depois dos pontos</span><span>Termina com</span><span>Altura</span><span />
+      <span>Diminuir (qtd · nos pontos)</span><span>Aumentar (qtd · depois dos pontos)</span><span>Termina com</span><span>Altura</span><span />
     </div>
   );
 }
@@ -85,7 +85,7 @@ function GrupoEditor({ g, gc, fimAnterior, c, opcoes, ladoUnico, onChange, onMov
         </span>
         <span className="tc__cel" data-rot="Largura (pts)">
           <CampoNumero rotulo={`Largura em pontos, ${titulo}`} ocultarRotulo inteiro min={1} valor={g.pontos} onChange={(v) => v && onChange({ ...g, pontos: v })} />
-          {redondo && g.pontos > 1 && <small className="tc__metades">frente 1–{fr} · costas {fr + 1}–{g.pontos}</small>}
+          {redondo && g.pontos > 1 && <small className="tc__metades">frente 1–{fr}<br />costas {fr + 1}–{g.pontos}</small>}
         </span>
         <span className="tc__cel" data-rot="Diminuir">
           <span className="tc__qtd">{quantas('diminuir')}<CampoPosicoes rotulo={`Diminuir nos pontos, ${titulo}`} valor={g.diminuir} onChange={(diminuir) => onChange({ ...g, diminuir })} /></span>
@@ -95,7 +95,7 @@ function GrupoEditor({ g, gc, fimAnterior, c, opcoes, ladoUnico, onChange, onMov
         </span>
         <span className="tc__cel tc__res" data-rot="Termina com">
           {gc ? <><strong>{gc.pontosFim} pts</strong>{gauge && <small>{cm(gc.pontosFim)}{f < 1 ? ' de volta' : ''}</small>}
-            {redondo && ultima?.frente !== undefined && <small>frente {ultima.frente} · costas {ultima.depois - ultima.frente}</small>}</> : '—'}
+            {redondo && ultima?.frente !== undefined && <small title="frente + costas">{ultima.frente} + {ultima.depois - ultima.frente}</small>}</> : '—'}
         </span>
         <span className="tc__cel tc__res" data-rot="Altura">
           {gauge ? <><strong>{fmt(gc?.alturaAcumCm ?? 0)} cm</strong><small>+{fmt(g.vezes / gauge.carrPorCm)} cm</small></> : '—'}
